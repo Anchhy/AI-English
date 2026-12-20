@@ -2,7 +2,8 @@
 
 ## 1. Current Dataset Status vs. Phase 0 Target
 
-- **Starter Set (`eval/eval.jsonl` right now):** **60 synthetic sentences** (`"source": "synthetic"`, `"license": "CC0-1.0"`) — **30 error sentences** (2 per error type across all 15 categories in `explanations/error_types.json`) and **30 correct sentences** across CEFR A1–C1. This starter set allows `benchmark/run_benchmark.py` to execute end-to-end immediately.
+- **Repository Benchmark Set (`eval/eval.jsonl` — Week 2 Complete):** **510 synthetic sentences** (`"source": "synthetic"`, `"license": "CC0-1.0"`) — **255 error sentences** (17 per error type across all 15 categories in `explanations/error_types.json`) and **255 correct sentences** across CEFR A1–C1 (`A1: 101`, `A2: 104`, `B1: 118`, `B2: 103`, `C1: 84`). Validated via `python eval/validate_eval.py`.
+- **Local Corpus & Real-Learner Merger (`eval/import_corpora.py`):** Merges `eval/eval.jsonl` with locally downloaded **W&I+LOCNESS `.m2`**, **JFLEG**, and consented **real Khmer learner CSV** records (`eval/templates/khmer_learner_collection_template.csv`) into `data/raw/eval_full_local.jsonl`.
 - **Final Phase 0 Target (Weeks 1–2 Exit Gate):**
   - **~250 error sentences** labeled across our error taxonomy (covering A1–C1).
   - **250–300 correct sentences** (to rigorously test false-positive / over-correction rates).
