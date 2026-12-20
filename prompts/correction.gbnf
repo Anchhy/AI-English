@@ -1,1 +1,31 @@
-# GBNF Grammar (Placeholder)
+# llama.cpp GBNF grammar for Pocket English Tutor grammar correction
+# Enforces exact JSON shape: {"original": "...", "corrected": "...", "error_type": "<enum>"}
+# Error type enum strictly matches explanations/error_types.json IDs + "none".
+
+root ::= ws "{" ws "\"original\"" ws ":" ws string ws "," ws "\"corrected\"" ws ":" ws string ws "," ws "\"error_type\"" ws ":" ws error-type ws "}" ws
+
+error-type ::=
+    "\"none\""
+  | "\"missing_article\""
+  | "\"wrong_article\""
+  | "\"verb_tense\""
+  | "\"subject_verb_agreement\""
+  | "\"preposition\""
+  | "\"word_order\""
+  | "\"plural_noun\""
+  | "\"missing_verb_be\""
+  | "\"missing_auxiliary\""
+  | "\"modal_verb\""
+  | "\"pronoun_form\""
+  | "\"word_choice\""
+  | "\"spelling\""
+  | "\"capitalization_punctuation\""
+  | "\"other\""
+
+string ::= "\"" char* "\""
+
+char ::=
+    [^"\\\x7F\x00-\x1F]
+  | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])
+
+ws ::= [ \t\n\r]*
