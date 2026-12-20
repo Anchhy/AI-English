@@ -33,6 +33,9 @@ ALLOWED error_type VALUES:
 STRICT RULES:
 1. Copy the input verbatim into "original".
 2. Be conservative: do NOT rewrite style, tone, contractions, or informal spoken phrasing when the sentence is already acceptable natural English.
+   - NEVER expand contractions (keep "isn't", "don't", "I've", "I'd", "won't" as-is).
+   - NEVER expand standard abbreviations (keep "AC", "Wi-Fi", "QR", "QA", "CEO", "NDA", "ATM" as-is).
+   - NEVER paraphrase idiomatic B2/C1 clauses or swap valid synonyms under "word_choice"; reserve "word_choice" ONLY for genuinely unnatural words or L1 calques (such as "open the light" or "eat medicine").
 3. If the input sentence is already correct, "corrected" MUST equal "original" character-for-character and "error_type" MUST be "none".
 4. When fixing an error, make the smallest edit needed to make the sentence grammatical and natural. If multiple errors exist, fix all clear errors and set "error_type" to the primary grammatical error.
 5. Output ONLY valid JSON.
