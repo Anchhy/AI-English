@@ -1,0 +1,174 @@
+{
+  "metadata": {
+    "native_language": "Khmer (km)",
+    "version": "0.1.0",
+    "note": "All Khmer explanations are initial drafts and MUST be reviewed by a native Khmer speaker before shipping in the app."
+  },
+  "error_types": [
+    {
+      "id": "missing_article",
+      "name_en": "Missing Article",
+      "explanation_en": "Singular countable nouns in English usually need an article ('a', 'an', or 'the') before them.",
+      "example": {
+        "bad": "I bought new laptop yesterday.",
+        "good": "I bought a new laptop yesterday."
+      },
+      "explanation_km_draft": "[DRAFT] នៅក្នុងភាសាអង់គ្លេស នាមរាប់បានឯកវចនៈជាទូទៅត្រូវការពាក្យនាំមុខ 'a', 'an' ឬ 'the' នៅពីមុខវា។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "wrong_article",
+      "name_en": "Wrong Article",
+      "explanation_en": "Use 'an' before vowel sounds, 'a' before consonant sounds, 'the' for specific things, and no article for general plural or uncountable nouns.",
+      "example": {
+        "bad": "She works as a engineer at the Phnom Penh.",
+        "good": "She works as an engineer in Phnom Penh."
+      },
+      "explanation_km_draft": "[DRAFT] សូមប្រើ 'an' នៅមុខសំឡេងស្រៈ 'a' នៅមុខសំឡេងព្យញ្ជនៈ និង 'the' សម្រាប់អ្វីដែលជាក់លាក់ (ហើយមិនប្រើ 'the' នៅមុខឈ្មោះទីក្រុងទូទៅទេ)។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "verb_tense",
+      "name_en": "Verb Tense",
+      "explanation_en": "Change the verb form to match when the action happens (past, present, future, or completed action).",
+      "example": {
+        "bad": "Yesterday I go to the market with my sister.",
+        "good": "Yesterday I went to the market with my sister."
+      },
+      "explanation_km_draft": "[DRAFT] នៅក្នុងភាសាអង់គ្លេស កិរិយាស័ព្ទត្រូវប្ដូរទម្រង់តាមពេលវេលា (ឧទាហរណ៍ អតីតកាល បច្ចុប្បន្នកាល ឬអនាគតកាល) មិនគ្រាន់តែថែមពាក្យប្រាប់ពេលនោះទេ។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "subject_verb_agreement",
+      "name_en": "Subject-Verb Agreement",
+      "explanation_en": "Match the verb form to a singular or plural subject (for example, add '-s' or use 'has/does/is' with he, she, or it in the present tense).",
+      "example": {
+        "bad": "My manager always check the schedule every morning.",
+        "good": "My manager always checks the schedule every morning."
+      },
+      "explanation_km_draft": "[DRAFT] ក្នុងបច្ចុប្បន្នកាល កិរិយាស័ព្ទត្រូវបន្ថែម '-s/-es' (ឬប្រើ is/has/does) នៅពេលប្រធានជាឯកវចនៈ (ដូចជា he, she, it)។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "preposition",
+      "name_en": "Preposition",
+      "explanation_en": "English uses specific prepositions ('in', 'on', 'at', 'to', 'for', 'with') for particular times, places, and verb phrases.",
+      "example": {
+        "bad": "Let's meet on 9 AM in Monday.",
+        "good": "Let's meet at 9 AM on Monday."
+      },
+      "explanation_km_draft": "[DRAFT] ភាសាអង់គ្លេសប្រើធ្នាក់ខុសៗគ្នាតាមបរិបទ ដូចជា 'at' សម្រាប់ម៉ោង 'on' សម្រាប់ថ្ងៃ និង 'in' សម្រាប់ខែ ឬទីកន្លែងធំៗ។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "word_order",
+      "name_en": "Word Order",
+      "explanation_en": "Put words in natural English order—adjectives come before nouns, and direct questions invert the subject and auxiliary verb.",
+      "example": {
+        "bad": "Could you tell me where is the train station?",
+        "good": "Could you tell me where the train station is?"
+      },
+      "explanation_km_draft": "[DRAFT] សូមរៀបលំដាប់ពាក្យតាមទម្រង់ភាសាអង់គ្លេស ដូចជាដាក់គុណនាមមុខនាម និងប្ដូរទីតាំងប្រធាននិងកិរិយាស័ព្ទជំនួយឱ្យត្រឹមត្រូវក្នុងប្រយោគសំណួរ។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "plural_noun",
+      "name_en": "Plural & Uncountable Noun Form",
+      "explanation_en": "Add plural endings ('-s', '-es', or irregular plurals) when counting more than one item, and keep uncountable nouns singular.",
+      "example": {
+        "bad": "We have three meeting today and need more informations.",
+        "good": "We have three meetings today and need more information."
+      },
+      "explanation_km_draft": "[DRAFT] នាមរាប់បានដែលមានចំនួនលើសពីមួយត្រូវថែម '-s/-es' (ឬទម្រង់ពហុវចនៈ) ចំណែកនាមរាប់មិនបាន (ដូចជា information, advice) មិនថែម '-s' ទេ។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "missing_verb_be",
+      "name_en": "Missing Verb 'Be'",
+      "explanation_en": "English needs a form of 'be' ('am', 'is', 'are', 'was', 'were') to connect a subject to an adjective, location, or '-ing' verb.",
+      "example": {
+        "bad": "Today the traffic very heavy in Phnom Penh.",
+        "good": "Today the traffic is very heavy in Phnom Penh."
+      },
+      "explanation_km_draft": "[DRAFT] ខុសពីភាសាខ្មែរ ភាសាអង់គ្លេសត្រូវការកិរិយាស័ព្ទ 'be' (am, is, are, was, were) ភ្ជាប់ប្រធានទៅនឹងគុណនាម ទីកន្លែង ឬកិរិយាស័ព្ទ '-ing'។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "missing_auxiliary",
+      "name_en": "Missing Auxiliary Verb",
+      "explanation_en": "Questions and negatives in simple tenses usually require a helping verb ('do', 'does', 'did', or 'have/has').",
+      "example": {
+        "bad": "Where you live right now?",
+        "good": "Where do you live right now?"
+      },
+      "explanation_km_draft": "[DRAFT] ប្រយោគសំណួរ និងប្រយោគបដិសេធក្នុងភាសាអង់គ្លេស ជាទូទៅត្រូវការកិរិយាស័ព្ទជំនួយ 'do', 'does' ឬ 'did'។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "modal_verb",
+      "name_en": "Modal Verb Usage",
+      "explanation_en": "Follow modal verbs ('can', 'could', 'would', 'should', 'must', 'will') with the base verb without 'to' or '-s/-ed'.",
+      "example": {
+        "bad": "You should to confirm the booking before Friday.",
+        "good": "You should confirm the booking before Friday."
+      },
+      "explanation_km_draft": "[DRAFT] នៅក្រោយកិរិយាស័ព្ទពិសេស (can, should, must, will, would) ត្រូវប្រើកិរិយាស័ព្ទដើម ដោយមិនថែម 'to' ឬ '-s/-ed' ឡើយ។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "pronoun_form",
+      "name_en": "Pronoun Form",
+      "explanation_en": "Choose the right pronoun case and gender/number ('I' vs. 'me', 'he/she' vs. 'him/her', 'my' vs. 'mine', 'their' vs. 'they').",
+      "example": {
+        "bad": "Please send the invoice to my colleague and I.",
+        "good": "Please send the invoice to my colleague and me."
+      },
+      "explanation_km_draft": "[DRAFT] សូមជ្រើសរើសទម្រង់សព្វនាមឱ្យត្រូវតាមតួនាទីក្នុងប្រយោគ (ប្រធាន កម្មបទ ឬកម្មសិទ្ធិ ដូចជា I/me/my ឬ he/him/his)។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "word_choice",
+      "name_en": "Word Choice",
+      "explanation_en": "A different English word or collocation sounds more natural in this context (for example, 'turn on' instead of 'open' for lights).",
+      "example": {
+        "bad": "Could you please open the air conditioner?",
+        "good": "Could you please turn on the air conditioner?"
+      },
+      "explanation_km_draft": "[DRAFT] ពាក្យមួយចំនួនក្នុងភាសាខ្មែរ (ដូចជា 'បើក') ត្រូវប្រើពាក្យខុសគ្នាក្នុងភាសាអង់គ្លេសតាមបរិបទ (ឧទាហរណ៍ 'turn on' សម្រាប់គ្រឿងអគ្គិសនី)។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "spelling",
+      "name_en": "Spelling",
+      "explanation_en": "One or more words contain a spelling typo or missing letter.",
+      "example": {
+        "bad": "I recieved your message about the accomodation.",
+        "good": "I received your message about the accommodation."
+      },
+      "explanation_km_draft": "[DRAFT] មានពាក្យមួយ ឬច្រើនសរសេរខុសអក្ខរាវិរុទ្ធ សូមពិនិត្យតួអក្សរឡើងវិញ។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "capitalization_punctuation",
+      "name_en": "Capitalization & Punctuation",
+      "explanation_en": "Capitalize sentence starts, 'I', and proper nouns, and use clear sentence punctuation.",
+      "example": {
+        "bad": "next tuesday i am flying to bangkok",
+        "good": "Next Tuesday I am flying to Bangkok."
+      },
+      "explanation_km_draft": "[DRAFT] សូមប្រើអក្សរធំនៅដើមប្រយោគ សព្វនាម 'I' និងឈ្មោះទីកន្លែង/ថ្ងៃខែ ព្រមទាំងដាក់សញ្ញាខណ្ឌ ឬសញ្ញាសួរឱ្យបានត្រឹមត្រូវ។",
+      "review_status": "needs_native_review"
+    },
+    {
+      "id": "other",
+      "name_en": "Other Grammar or Phrasing Issue",
+      "explanation_en": "The sentence needs a minor grammar, connector, or phrasing adjustment to sound natural in English.",
+      "example": {
+        "bad": "Although it was raining hard, but we still arrived on time.",
+        "good": "Although it was raining hard, we still arrived on time."
+      },
+      "explanation_km_draft": "[DRAFT] ប្រយោគនេះត្រូវកែសម្រួលទម្រង់វេយ្យាករណ៍ ឬពាក្យភ្ជាប់បន្តិចបន្តួច ដើម្បីឱ្យស្តាប់ទៅធម្មជាតិក្នុងភាសាអង់គ្លេស (ឧទាហរណ៍ មិនប្រើ 'although' និង 'but' ជាមួយគ្នាទេ)។",
+      "review_status": "needs_native_review"
+    }
+  ]
+}

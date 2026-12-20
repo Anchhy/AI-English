@@ -28,3 +28,12 @@ ENV/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Mobile (Expo / React Native) build & dependencies
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/android/
+mobile/ios/
+

@@ -1,0 +1,134 @@
+export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
+
+export type ErrorTypeId =
+  | 'missing_article'
+  | 'wrong_article'
+  | 'verb_tense'
+  | 'subject_verb_agreement'
+  | 'preposition'
+  | 'word_order'
+  | 'plural_noun'
+  | 'missing_verb_be'
+  | 'missing_auxiliary'
+  | 'modal_verb'
+  | 'pronoun_form'
+  | 'word_choice'
+  | 'spelling'
+  | 'capitalization_punctuation'
+  | 'other';
+
+export type CorrectionErrorType = ErrorTypeId | 'none';
+
+export interface Scenario {
+  id: string;
+  title: string;
+  level: CefrLevel;
+  learner_goal: string;
+  ai_role: string;
+  opening_line: string;
+  key_phrases: string[];
+  system_prompt: string;
+}
+
+export interface ErrorExplanation {
+  id: ErrorTypeId;
+  name_en: string;
+  explanation_en: string;
+  example: {
+    bad: string;
+    good: string;
+  };
+  explanation_km_draft: string;
+  review_status: 'needs_native_review' | 'approved';
+}
+
+export interface CefrWordEntry {
+  id: string;
+  term: string;
+  pos: string;
+  level: CefrLevel;
+  category: string;
+  definition_en: string;
+  example_en: string;
+  gloss_km_draft: string;
+  review_status: 'needs_native_review' | 'approved';
+}
+
+export interface GrammarCheatSheet {
+  id: string;
+  error_type_id: ErrorTypeId;
+  title: string;
+  level: CefrLevel;
+  pattern_rule_en: string;
+  khmer_l1_tip_en: string;
+  tip_km_draft: string;
+  review_status: 'needs_native_review' | 'approved';
+  dont_examples: string[];
+  do_examples: string[];
+  quick_check: {
+    prompt: string;
+    options: string[];
+    correct_index: number;
+  };
+}
+
+export interface CorrectionResult {
+  original: string;
+  corrected: string;
+  error_type: CorrectionErrorType;
+}
+
+export interface SessionRecord {
+  id: number;
+  scenario_id: string;
+  level: CefrLevel;
+  started_at: string;
+  ended_at: string | null;
+}
+
+export interface MessageRecord {
+  id: number;
+  session_id: number;
+  role: 'user' | 'assistant';
+  text: string;
+  created_at: string;
+}
+
+export interface MistakeRecord {
+  id: number;
+  message_id: number | null;
+  error_type: ErrorTypeId;
+  original: string;
+  corrected: string;
+  count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FlashcardRecord {
+  id: number;
+  source_type: 'mistake' | 'word';
+  source_id: string;
+  front: string;
+  back: string;
+  hint_km: string;
+  error_type: string | null;
+  ease_factor: number;
+  interval_days: number;
+  repetitions: number;
+  next_review_at: string;
+  created_at: string;
+}
+
+export interface WrongCorrectionReport {
+  id: number;
+  mistake_id: number | null;
+  original: string;
+  corrected: string;
+  error_type: string;
+  user_note: string;
+  exported: number;
+  created_at: string;
+}
+
+export type DevicePackTier = 'lite' | 'standard';

@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Pocket English Tutor",
+    "slug": "pocket-english-tutor",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "android": {
+      "package": "kh.pocketenglishtutor.app"
+    },
+    "ios": {
+      "bundleIdentifier": "kh.pocketenglishtutor.app",
+      "supportsTablet": true
+    },
+    "plugins": [
+      "expo-sqlite"
+    ]
+  }
+}

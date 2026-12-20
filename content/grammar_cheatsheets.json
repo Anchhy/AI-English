@@ -1,0 +1,362 @@
+{
+  "version": "0.1.0",
+  "metadata": {
+    "native_language": "Khmer (km)",
+    "note": "Bundled offline grammar cheat sheets aligned 1-to-1 with explanations/error_types.json. All Khmer tips carry review_status='needs_native_review'."
+  },
+  "cheatsheets": [
+    {
+      "id": "cs-missing-article",
+      "error_type_id": "missing_article",
+      "title": "Using 'a', 'an', and 'the' Before Singular Nouns",
+      "level": "A1",
+      "pattern_rule_en": "A singular countable noun (laptop, ticket, meeting) almost never stands alone in English. Use 'a/an' when mentioning one for the first time, or 'the' when both speakers know which specific one.",
+      "khmer_l1_tip_en": "Khmer nouns stand alone without articles (e.g., ទិញទូរស័ព្ទថ្មី = 'buy new phone'). Before any single countable thing in English, pause and add a/an/the/my/this.",
+      "tip_km_draft": "[DRAFT] នៅក្នុងភាសាខ្មែរ នាមអាចឈរតែឯងបាន ប៉ុន្តែក្នុងភាសាអង់គ្លេស នាមរាប់បានឯកវចនៈត្រូវមាន a, an, the ឬពាក្យបង្ហាញកម្មសិទ្ធិ (my, this) នៅពីមុខជានិច្ច។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "I scheduled meeting with our client.",
+        "Is there ATM near this hotel?"
+      ],
+      "do_examples": [
+        "I scheduled a meeting with our client.",
+        "Is there an ATM near this hotel?"
+      ],
+      "quick_check": {
+        "prompt": "Could you send me ___ updated agenda before noon?",
+        "options": ["(no word)", "the", "many"],
+        "correct_index": 1
+      }
+    },
+    {
+      "id": "cs-wrong-article",
+      "error_type_id": "wrong_article",
+      "title": "Choosing 'a' vs. 'an' and Dropping Unneeded 'the'",
+      "level": "A2",
+      "pattern_rule_en": "Pick 'a' vs. 'an' by SOUND, not spelling ('an hour', 'a university', 'an NDA'). Do not put 'the' before general ideas (honesty, patience), sports, meals, or most country/city names.",
+      "khmer_l1_tip_en": "Learners often over-apply 'the' once they learn articles exist, or pick 'an' before 'u' words like 'university' (/juː/ starts with a consonant y-sound).",
+      "tip_km_draft": "[DRAFT] ជ្រើសរើស 'a' ឬ 'an' តាមសំឡេងដើម (មិនមែនតាមតួអក្សរទេ ដូចជា a university, an hour) ហើយកុំដាក់ 'the' មុខគំនិតទូទៅ អាហារ ឬឈ្មោះប្រទេស/ទីក្រុងភាគច្រើន។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "She studied at an university in the Cambodia.",
+        "The patience is important for teachers."
+      ],
+      "do_examples": [
+        "She studied at a university in Cambodia.",
+        "Patience is important for teachers."
+      ],
+      "quick_check": {
+        "prompt": "He waited for ___ hour outside the clinic.",
+        "options": ["a", "an", "the"],
+        "correct_index": 1
+      }
+    },
+    {
+      "id": "cs-verb-tense",
+      "error_type_id": "verb_tense",
+      "title": "Matching Verb Tense to Time Words",
+      "level": "A1",
+      "pattern_rule_en": "Finished past times ('yesterday', 'last week', 'in 2024') take Past Simple (-ed / irregular). Actions starting in the past and continuing now ('since October', 'for three years') take Present Perfect (have/has + past participle).",
+      "khmer_l1_tip_en": "In Khmer, time words like ម្សិលមិញ ('yesterday') or បាន ('ban') mark past time without changing the verb. In English, the verb itself MUST change form.",
+      "tip_km_draft": "[DRAFT] ភាសាខ្មែរប្រើពាក្យប្រាប់ពេល (ដូចជា 'ម្សិលមិញ') ដោយមិនប្ដូរកិរិយាស័ព្ទ ប៉ុន្តែភាសាអង់គ្លេសតម្រូវឱ្យប្ដូរទម្រង់កិរិយាស័ព្ទតាមកាលជានិច្ច។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "Last night I finish my report at midnight.",
+        "We work on this project since January."
+      ],
+      "do_examples": [
+        "Last night I finished my report at midnight.",
+        "We have worked on this project since January."
+      ],
+      "quick_check": {
+        "prompt": "I ___ in Phnom Penh for five years (and I still live here).",
+        "options": ["live", "lived", "have lived"],
+        "correct_index": 2
+      }
+    },
+    {
+      "id": "cs-subject-verb-agreement",
+      "error_type_id": "subject_verb_agreement",
+      "title": "Subject-Verb Agreement (3rd-Person Singular '-s')",
+      "level": "A1",
+      "pattern_rule_en": "In Present Simple, singular subjects (he, she, it, my manager, everybody, each item) take verb + '-s/-es' (checks, has, does, is). Ignore words inside 'of...' phrases when finding the true subject.",
+      "khmer_l1_tip_en": "Because Khmer verbs never add endings, final '-s' on present-tense verbs is easy to forget in both writing and speech.",
+      "tip_km_draft": "[DRAFT] កុំភ្លេចថែម '-s/-es' (ឬប្រើ has/does/is) លើកិរិយាស័ព្ទបច្ចុប្បន្នកាល នៅពេលប្រធានជាឯកវចនៈ (he, she, it, each, everybody)។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "My manager check the dashboard every morning.",
+        "The list of speakers are on the desk."
+      ],
+      "do_examples": [
+        "My manager checks the dashboard every morning.",
+        "The list of speakers is on the desk."
+      ],
+      "quick_check": {
+        "prompt": "Every member of the team ___ to sign the form.",
+        "options": ["need", "needs", "needing"],
+        "correct_index": 1
+      }
+    },
+    {
+      "id": "cs-preposition",
+      "error_type_id": "preposition",
+      "title": "Time, Place & Verb Prepositions (at / on / in)",
+      "level": "A2",
+      "pattern_rule_en": "Time: AT clock times (at 9 AM), ON days/dates (on Monday, on May 5), IN months/years/seasons (in October). Note transitive verbs that take NO preposition: 'discuss the plan' (not 'discuss about'), 'enter the room'.",
+      "khmer_l1_tip_en": "Khmer នៅ (nov) translates to 'at', 'on', OR 'in' depending on scale. Memorize verb+preposition pairs ('depend on', 'responsible for', 'arrive at/in') as single chunks.",
+      "tip_km_draft": "[DRAFT] ពាក្យ 'នៅ' ក្នុងភាសាខ្មែរ អាចត្រូវនឹង at (ម៉ោង), on (ថ្ងៃ/កាលបរិច្ឆេទ) ឬ in (ខែ/ឆ្នាំ/ទីក្រុង)។ សូមចាំកន្សោមកិរិយាស័ព្ទភ្ជាប់ធ្នាក់ទាំងមូល ដូចជា depend on និង responsible for។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "Our call starts on 8:30 AM in Tuesday.",
+        "We discussed about the holiday schedule."
+      ],
+      "do_examples": [
+        "Our call starts at 8:30 AM on Tuesday.",
+        "We discussed the holiday schedule."
+      ],
+      "quick_check": {
+        "prompt": "Pricing depends ___ the package you select.",
+        "options": ["of", "on", "from"],
+        "correct_index": 1
+      }
+    },
+    {
+      "id": "cs-word-order",
+      "error_type_id": "word_order",
+      "title": "Adjective Placement & Embedded Question Order",
+      "level": "B1",
+      "pattern_rule_en": "1) Adjectives go BEFORE nouns ('a leather bag', not 'a bag leather'), while 'enough' goes AFTER adjectives ('hot enough'). 2) Inside indirect questions ('Do you know where...'), keep normal Subject + Verb order ('where the station is', NOT 'where is the station').",
+      "khmer_l1_tip_en": "Khmer places adjectives after nouns (កាបូបស្បែក = 'bag leather'). Reverse that order in English, and don't invert indirect questions.",
+      "tip_km_draft": "[DRAFT] ក្នុងភាសាអង់គ្លេស គុណនាមត្រូវដាក់នៅមុខនាម (a white shirt) ហើយក្នុងសំណួរប្រយោល (Do you know where...) ត្រូវដាក់ប្រធានមុនកិរិយាស័ព្ទ។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "She bought a shirt white for work.",
+        "Do you know when will the bus arrive?"
+      ],
+      "do_examples": [
+        "She bought a white shirt for work.",
+        "Do you know when the bus will arrive?"
+      ],
+      "quick_check": {
+        "prompt": "Could you tell me ___?",
+        "options": ["where is Gate B", "where Gate B is", "where does Gate B"],
+        "correct_index": 1
+      }
+    },
+    {
+      "id": "cs-plural-noun",
+      "error_type_id": "plural_noun",
+      "title": "Countable Plurals vs. Uncountable Nouns",
+      "level": "A2",
+      "pattern_rule_en": "Add '-s/-es' (or irregular 'children, women, feet, criteria') whenever count > 1. Never pluralize uncountable nouns: 'information', 'advice', 'feedback', 'equipment', 'luggage', 'furniture', 'research'.",
+      "khmer_l1_tip_en": "Khmer nouns never change form after numbers (បន្ទប់ពីរ = 'two room'). Watch out for English uncountable workplace words like 'feedback' and 'equipment'—they never take '-s'.",
+      "tip_km_draft": "[DRAFT] នាមរាប់បានចាប់ពីពីរឡើងទៅត្រូវថែម '-s/-es' ប៉ុន្តែកុំថែម '-s' លើនាមរាប់មិនបាន ដូចជា information, advice, feedback, equipment និង luggage។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "I booked two room for three night.",
+        "Thanks for sharing those helpful feedbacks."
+      ],
+      "do_examples": [
+        "I booked two rooms for three nights.",
+        "Thanks for sharing that helpful feedback."
+      ],
+      "quick_check": {
+        "prompt": "The clinic ordered new medical ___.",
+        "options": ["equipments", "equipment", "an equipment"],
+        "correct_index": 1
+      }
+    },
+    {
+      "id": "cs-missing-verb-be",
+      "error_type_id": "missing_verb_be",
+      "title": "Never Drop 'Be' Before Adjectives or '-ing' Verbs",
+      "level": "A1",
+      "pattern_rule_en": "Every English clause needs a main verb. Adjectives ('tired', 'busy', 'hot'), locations ('at home'), and continuous verbs ('waiting') require am / is / are / was / were / has been.",
+      "khmer_l1_tip_en": "In Khmer, adjectives act like verbs directly (ថ្ងៃនេះក្ដៅណាស់ = 'Today very hot'). In English, always bridge Subject + Adjective with 'be'.",
+      "tip_km_draft": "[DRAFT] ក្នុងភាសាខ្មែរ គុណនាមអាចឈរជាកិរិយាស័ព្ទផ្ទាល់បាន ប៉ុន្តែក្នុងភាសាអង់គ្លេស ត្រូវមាន am/is/are/was/were ភ្ជាប់ប្រធានទៅនឹងគុណនាម ឬកិរិយាស័ព្ទ '-ing'។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "Today our office Wi-Fi very slow.",
+        "The guests waiting in the lobby right now."
+      ],
+      "do_examples": [
+        "Today our office Wi-Fi is very slow.",
+        "The guests are waiting in the lobby right now."
+      ],
+      "quick_check": {
+        "prompt": "My throat ___ sore since this morning.",
+        "options": ["very", "has been", "being"],
+        "correct_index": 1
+      }
+    },
+    {
+      "id": "cs-missing-auxiliary",
+      "error_type_id": "missing_auxiliary",
+      "title": "Helping Verbs ('do / does / did / have') in Questions & Negatives",
+      "level": "A1",
+      "pattern_rule_en": "In Present and Past Simple, form questions and negatives with 'do / does / did' + BASE verb ('Where do you live?', 'Why didn't she call?'). Keep the main verb in base form after 'does/did'.",
+      "khmer_l1_tip_en": "Khmer forms questions by adding ទេ (te) or question words without adding a helping verb before the subject.",
+      "tip_km_draft": "[DRAFT] ពេលបង្កើតសំណួរ ឬប្រយោគបដិសេធជាមួយកិរិយាស័ព្ទធម្មតា សូមប្រើជំនួយ do, does ឬ did ហើយរក្សាកិរិយាស័ព្ទសំខាន់ជាទម្រង់ដើម។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "How much this ticket cost?",
+        "She not answer my call yesterday."
+      ],
+      "do_examples": [
+        "How much does this ticket cost?",
+        "She did not answer my call yesterday."
+      ],
+      "quick_check": {
+        "prompt": "What time ___ the pharmacy close tonight?",
+        "options": ["is", "does", "do"],
+        "correct_index": 1
+      }
+    },
+    {
+      "id": "cs-modal-verb",
+      "error_type_id": "modal_verb",
+      "title": "Modal Verbs ('can, could, should, must, will, would')",
+      "level": "A2",
+      "pattern_rule_en": "After modal verbs (can, could, will, would, should, must, may, might), ALWAYS use the bare base verb—no 'to', no '-s', and no '-ed'. For past modals, use modal + 'have' + past participle ('should have checked').",
+      "khmer_l1_tip_en": "Unlike 'want to' or 'need to', 'must' and 'should' never take 'to' ('must submit', NOT 'must to submit').",
+      "tip_km_draft": "[DRAFT] នៅក្រោយ can, could, should, must, will, would ត្រូវដាក់កិរិយាស័ព្ទដើមផ្ទាល់ ដោយមិនថែម 'to', '-s' ឬ '-ed' ដាច់ខាត។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "I must to submit my visa form today.",
+        "The update will improves battery life."
+      ],
+      "do_examples": [
+        "I must submit my visa form today.",
+        "The update will improve battery life."
+      ],
+      "quick_check": {
+        "prompt": "He couldn't ___ his room key last night.",
+        "options": ["found", "to find", "find"],
+        "correct_index": 2
+      }
+    },
+    {
+      "id": "cs-pronoun-form",
+      "error_type_id": "pronoun_form",
+      "title": "Subject, Object & Possessive Pronouns",
+      "level": "B1",
+      "pattern_rule_en": "Use subject pronouns (I, he, she, we, they) as subjects ('Dara and I will go') and object pronouns (me, him, her, us, them) after verbs or prepositions ('give it to my friend and me', 'between you and me'). Note: 'its' = possessive; 'it's' = 'it is'.",
+      "khmer_l1_tip_en": "Khmer គាត់ (koat) stays the same whether subject, object, or possessive, and covers both 'he' and 'she'. Test coordinated phrases like 'Sophea and I/me' by removing 'Sophea and'.",
+      "tip_km_draft": "[DRAFT] ពាក្យ 'គាត់' ក្នុងភាសាខ្មែរមិនប្ដូរទម្រង់ទេ ប៉ុន្តែភាសាអង់គ្លេសបែងចែកដាច់រវាងប្រធាន (I, she, he) កម្មបទក្រោយកិរិយាស័ព្ទ/ធ្នាក់ (me, her, him) និងកម្មសិទ្ធិ (my/mine, its)។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "Me and Dara will prepare the slides.",
+        "Please send the agenda to my colleague and I."
+      ],
+      "do_examples": [
+        "Dara and I will prepare the slides.",
+        "Please send the agenda to my colleague and me."
+      ],
+      "quick_check": {
+        "prompt": "Between you and ___, that deadline looks risky.",
+        "options": ["I", "me", "myself"],
+        "correct_index": 1
+      }
+    },
+    {
+      "id": "cs-word-choice",
+      "error_type_id": "word_choice",
+      "title": "Avoiding Direct Khmer-to-English Calques",
+      "level": "B1",
+      "pattern_rule_en": "Use English collocations for electronics ('turn on / turn off' lights, fans, phones—not 'open / close'), medicine ('take medicine'—not 'eat medicine'), and common verb pairs ('do homework/research', 'make a mistake', 'explain to me', 'borrow vs. lend', 'affect vs. effect').",
+      "khmer_l1_tip_en": "High-frequency Khmer verbs like បើក ('open/turn on/drive'), បិទ ('close/turn off'), and ញ៉ាំថ្នាំ ('eat medicine') split into distinct verbs in English.",
+      "tip_km_draft": "[DRAFT] កុំបកប្រែត្រង់តាមពាក្យខ្មែរ ដូចជា 'បើក/បិទភ្លើង' (ប្រើ turn on/turn off) 'ញ៉ាំថ្នាំ' (ប្រើ take medicine) និង 'ធ្វើកិច្ចការផ្ទះ' (ប្រើ do homework)។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "Please close the air conditioner before leaving.",
+        "Can you explain me how this works?"
+      ],
+      "do_examples": [
+        "Please turn off the air conditioner before leaving.",
+        "Can you explain to me how this works?"
+      ],
+      "quick_check": {
+        "prompt": "Remember to ___ your medicine after dinner.",
+        "options": ["eat", "drink", "take"],
+        "correct_index": 2
+      }
+    },
+    {
+      "id": "cs-spelling",
+      "error_type_id": "spelling",
+      "title": "High-Frequency Workplace & Travel Spelling Traps",
+      "level": "B1",
+      "pattern_rule_en": "Watch double consonants and silent vowels in common workplace words: 'recommend' (one c, two m's), 'accommodation' (two c's, two m's), 'separate' (par, not per), 'necessary', 'receive' (i before e except after c), 'environment' (n before m), 'tomorrow'.",
+      "khmer_l1_tip_en": "English spelling often keeps silent letters ('environment', 'schedule', 'Wednesday') that aren't pronounced cleanly in casual speech.",
+      "tip_km_draft": "[DRAFT] សូមប្រុងប្រយ័ត្នពាក្យឧស្សាហ៍ប្រើក្នុងការងារដែលមានអក្សរស្ទួន ឬសំឡេងស្ងាត់ ដូចជា recommend, separate, necessary, receive និង environment។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "Could you recomend a quiet resturant?",
+        "Please keep the receipts in seperate folders."
+      ],
+      "do_examples": [
+        "Could you recommend a quiet restaurant?",
+        "Please keep the receipts in separate folders."
+      ],
+      "quick_check": {
+        "prompt": "Which spelling is right?",
+        "options": ["accomodation", "accommodation", "acommodation"],
+        "correct_index": 1
+      }
+    },
+    {
+      "id": "cs-capitalization-punctuation",
+      "error_type_id": "capitalization_punctuation",
+      "title": "Capitalizing Proper Nouns, 'I', and Sentence Starts",
+      "level": "A1",
+      "pattern_rule_en": "Always capitalize: 1) the first word of a sentence, 2) the pronoun 'I', 3) people's names & titles (Mr. Sokha), 4) cities/countries/nationalities/languages (Phnom Penh, Khmer, English), and 5) days & months (Monday, April).",
+      "khmer_l1_tip_en": "Khmer script has no uppercase/lowercase distinction and uses spaces differently than English periods and commas. Check capitals before sending workplace messages.",
+      "tip_km_draft": "[DRAFT] អក្សរខ្មែរគ្មានអក្សរធំ-តូចទេ ប៉ុន្តែក្នុងភាសាអង់គ្លេស ត្រូវសរសេរអក្សរធំនៅដើមប្រយោគ សព្វនាម 'I' ឈ្មោះមនុស្ស ទីកន្លែង ភាសា ថ្ងៃ និងខែជានិច្ច។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "on friday i have a meeting in siem reap",
+        "although i speak khmer i use english at work"
+      ],
+      "do_examples": [
+        "On Friday I have a meeting in Siem Reap.",
+        "Although I speak Khmer, I use English at work."
+      ],
+      "quick_check": {
+        "prompt": "Which workplace message is properly capitalized?",
+        "options": [
+          "next monday i will visit our bangkok office.",
+          "Next Monday I will visit our Bangkok office.",
+          "Next monday i will visit our Bangkok office."
+        ],
+        "correct_index": 1
+      }
+    },
+    {
+      "id": "cs-other",
+      "error_type_id": "other",
+      "title": "Connectors, Gerunds & Parallel Structure",
+      "level": "B2",
+      "pattern_rule_en": "1) Never pair 'Although... but...' or 'Because... so...' in the same sentence—pick ONE connector. 2) Follow 'enjoy', 'suggest', 'avoid', and 'look forward to' with verb + '-ing'. 3) Keep list items parallel ('reducing latency, saving memory, and improving accuracy').",
+      "khmer_l1_tip_en": "Khmer naturally pairs ទោះបីជា...ក៏ប៉ុន្តែ ('although...but') and ពីព្រោះ...ដូច្នេះ ('because...so'). In English, drop the second connector!",
+      "tip_km_draft": "[DRAFT] ភាសាខ្មែរនិយមប្រើ 'ទោះបីជា...ក៏ប៉ុន្តែ' និង 'ពីព្រោះ...ដូច្នេះ' ជាគូ ប៉ុន្តែក្នុងភាសាអង់គ្លេស ត្រូវប្រើតែមួយគត់ (Although... ដោយគ្មាន but ឬ Because... ដោយគ្មាន so)។",
+      "review_status": "needs_native_review",
+      "dont_examples": [
+        "Although the deadline is tight, but we can deliver.",
+        "She suggested to meet at six."
+      ],
+      "do_examples": [
+        "Although the deadline is tight, we can deliver.",
+        "She suggested meeting at six."
+      ],
+      "quick_check": {
+        "prompt": "Choose the grammatical sentence:",
+        "options": [
+          "Because traffic was heavy, so I arrived late.",
+          "Because traffic was heavy, I arrived late.",
+          "Although traffic was heavy, but I arrived on time."
+        ],
+        "correct_index": 1
+      }
+    }
+  ]
+}

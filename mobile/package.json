@@ -1,0 +1,25 @@
+{
+  "name": "pocket-english-tutor-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "sync-content": "node scripts/sync-bundled-content.mjs",
+    "start": "npm run sync-content && expo start",
+    "android": "npm run sync-content && expo start --android",
+    "ios": "npm run sync-content && expo start --ios",
+    "typecheck": "npm run sync-content && tsc --noEmit",
+    "test": "npm run sync-content && node --experimental-strip-types --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "expo": "~52.0.0",
+    "expo-sqlite": "~15.1.0",
+    "expo-status-bar": "~2.0.0",
+    "react": "18.3.1",
+    "react-native": "0.76.7"
+  },
+  "devDependencies": {
+    "@types/react": "~18.3.12",
+    "typescript": "~5.7.2"
+  }
+}
