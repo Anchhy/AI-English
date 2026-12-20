@@ -1,0 +1,30 @@
+# Model weights and binaries
+models/
+models/*.gguf
+*.gguf
+*.bin
+*.onnx
+*.safetensors
+*.pt
+*.pth
+
+# Raw / external datasets (check licenses in eval/SOURCES.md before committing data)
+data/raw/
+
+# Secrets and environment variables
+.env
+.env.*
+!.env.example
+
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
