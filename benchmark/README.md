@@ -40,11 +40,17 @@ python benchmark/run_benchmark.py --dry-run
 Pass any pulled Ollama model name as a positional argument (or via `--model`):
 
 ```powershell
-python benchmark/run_benchmark.py qwen3:1.7b
-python benchmark/run_benchmark.py qwen3:4b
-python benchmark/run_benchmark.py llama3.2:3b
-python benchmark/run_benchmark.py phi4-mini
-python benchmark/run_benchmark.py gemma3:4b
+python benchmark/run_benchmark.py qwen3:1.7b --workers 2
+python benchmark/run_benchmark.py qwen3:4b --workers 2
+python benchmark/run_benchmark.py llama3.2:3b --workers 2
+python benchmark/run_benchmark.py phi4-mini --workers 2
+python benchmark/run_benchmark.py gemma3:4b --workers 2
+
+# Or pull & benchmark all 5 candidates sequentially and write docs/phase0-benchmark-report.md:
+powershell -ExecutionPolicy Bypass -File benchmark/run_all_candidates.ps1
+
+# Compare whatever models have been benchmarked so far:
+python benchmark/compare_models.py --write-report
 ```
 
 ### Useful Options

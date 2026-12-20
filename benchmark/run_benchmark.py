@@ -12,9 +12,11 @@ a summary table, and writes results to `benchmark/results/<model>.json`.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime as dt
 import json
 import re
+import statistics
 import sys
 import time
 import unicodedata
@@ -110,6 +112,8 @@ def sanitize_model_filename(model_name: str) -> str:
 
 def parse_model_json(raw_content: str) -> dict[str, str]:
     content = raw_content.strip()
+    # Strip optional <think>...</think> blocks if a reasoning model emitted any.
+    content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
     if content.startswith("```"):
         content = re.sub(r"^```(?:json)?\s*", "", content)
         content = re.sub(r"\s*```$", "", content)
@@ -132,23 +136,33 @@ def query_ollama(
     user_prompt: str,
     schema: dict[str, Any],
     timeout_s: float,
-) -> tuple[dict[str, str] | None, str, str | None]:
+) -> tuple[dict[str, str] | None, str, str | None, float]:
     """
-    Call Ollama /api/chat. Returns (parsed_dict_or_None, raw_text, error_or_None).
-    Falls back to format='json' if the installed Ollama build rejects JSON schema.
+    Call Ollama /api/chat with `think: False` (for Qwen3 low-latency parity with
+    on-device GBNF decoding). Falls back cleanly if `think` or JSON-schema `format`
+    is unsupported by a particular model/version.
     """
     url = f"{host.rstrip('/')}/api/chat"
-    for fmt in (schema, "json"):
-        payload = {
+    attempts = [
+        (schema, True),
+        (schema, False),
+        ("json", False),
+    ]
+    t_start = time.perf_counter()
+    for fmt, send_no_think in attempts:
+        payload: dict[str, Any] = {
             "model": model,
             "stream": False,
             "format": fmt,
-            "options": {"temperature": 0},
+            "options": {"temperature": 0, "num_predict": 192},
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
         }
+        if send_no_think:
+            payload["think"] = False
+
         req = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
@@ -160,26 +174,26 @@ def query_ollama(
                 body = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             err_body = exc.read().decode("utf-8", errors="replace")
-            if fmt != "json" and exc.code == 400:
+            if exc.code == 400 and (send_no_think or fmt != "json"):
                 continue
-            return None, err_body, f"HTTP {exc.code}: {err_body}"
+            elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+            return None, err_body, f"HTTP {exc.code}: {err_body}", elapsed_ms
         except urllib.error.URLError as exc:
-            return None, "", f"Connection error ({url}): {exc.reason}"
+            elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+            return None, "", f"Connection error ({url}): {exc.reason}", elapsed_ms
 
+        elapsed_ms = (time.perf_counter() - t_start) * 1000.0
         raw_text = str(body.get("message", {}).get("content", ""))
         try:
-            return parse_model_json(raw_text), raw_text, None
+            return parse_model_json(raw_text), raw_text, None, elapsed_ms
         except (ValueError, json.JSONDecodeError) as exc:
-            return None, raw_text, f"JSON parse failure: {exc}"
+            return None, raw_text, f"JSON parse failure: {exc}", elapsed_ms
 
-    return None, "", "Exhausted Ollama request formats"
+    elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+    return None, "", "Exhausted Ollama request formats", elapsed_ms
 
 
 def simulate_dry_run_prediction(item: dict[str, Any]) -> dict[str, str]:
-    """
-    Deterministic dry-run mock that returns valid schema output without an LLM,
-    including a punctuation-only variation on clean items to verify normalization.
-    """
     if item["has_error"]:
         primary_type = item["error_types"][0] if item["error_types"] else "other"
         return {
@@ -187,7 +201,6 @@ def simulate_dry_run_prediction(item: dict[str, Any]) -> dict[str, str]:
             "corrected": item["corrected"],
             "error_type": primary_type,
         }
-    # Add trailing whitespace on clean sentences to test that ws/punct diffs are ignored.
     return {
         "original": item["text"],
         "corrected": item["text"] + " ",
@@ -207,6 +220,7 @@ def score_prediction(
         return {
             "valid_json": False,
             "effective_flagged": False,
+            "effective_error_type": "invalid",
             "caught": False,
             "exact_fix": False,
             "type_match": False,
@@ -225,6 +239,8 @@ def score_prediction(
 
     # If the model only tweaked punctuation/whitespace, drop the correction.
     effective_type = pred_type if has_substantive_edit else "none"
+    if has_substantive_edit and effective_type == "none":
+        effective_type = "other"
     effective_flagged = has_substantive_edit and (effective_type != "none")
 
     if item["has_error"]:
@@ -236,9 +252,7 @@ def score_prediction(
         caught = False
         exact_fix = norm_pred == norm_gold
         type_match = effective_type == "none"
-        false_positive = has_substantive_edit or (
-            pred_type != "none" and has_substantive_edit
-        )
+        false_positive = has_substantive_edit
 
     return {
         "valid_json": valid_type,
@@ -262,7 +276,8 @@ def print_report(summary: dict[str, Any]) -> None:
     print(
         f"Items: {summary['total_items']} "
         f"({summary['error_items']} error, {summary['clean_items']} correct) | "
-        f"Elapsed: {summary['elapsed_seconds']:.2f}s"
+        f"Wall time: {summary['elapsed_seconds']:.2f}s | "
+        f"Avg/item: {summary['avg_latency_ms']:.1f}ms"
     )
     print("-" * 78)
     print(
@@ -312,6 +327,10 @@ def print_report(summary: dict[str, Any]) -> None:
         )
     print("-" * 78)
     gate_str = "PASS" if summary["passes_phase0_gate"] else "FAIL"
+    print(
+        f"Worst category: {summary['min_category_name']} "
+        f"({summary['min_category_catch_rate_pct']:.2f}%)"
+    )
     print(f"Phase 0 Exit Gate (>=85% catch, <=10% FP, all types >=70%): {gate_str}\n")
 
 
@@ -367,10 +386,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Optional max number of items to evaluate (0 = all)",
     )
     parser.add_argument(
+        "--workers",
+        type=int,
+        default=2,
+        help="Concurrent request workers for Ollama (default: 2)",
+    )
+    parser.add_argument(
         "--timeout",
         type=float,
-        default=60.0,
-        help="Per-request HTTP timeout in seconds (default: 60)",
+        default=90.0,
+        help="Per-request HTTP timeout in seconds (default: 90)",
     )
     parser.add_argument(
         "--dry-run",
@@ -403,12 +428,59 @@ def main(argv: list[str] | None = None) -> int:
     if args.limit > 0:
         items = items[: args.limit]
 
+    # Warm-up / connectivity check on item 0 before spinning up worker pool.
+    if not args.dry_run:
+        first_prompt = user_template.replace("{{sentence}}", items[0]["text"])
+        _, _, probe_err, _ = query_ollama(
+            host=args.host,
+            model=args.model,
+            system_prompt=system_prompt,
+            user_prompt=first_prompt,
+            schema=schema,
+            timeout_s=args.timeout,
+        )
+        if probe_err and ("Connection error" in probe_err or "HTTP 404" in probe_err):
+            print(f"ERROR: Ollama check failed for '{args.model}' at {args.host}: {probe_err}", file=sys.stderr)
+            return 2
+
+    def eval_one(idx_item: tuple[int, dict[str, Any]]) -> tuple[int, dict[str, Any], dict[str, str] | None, str, str | None, float]:
+        idx, item = idx_item
+        user_prompt = user_template.replace("{{sentence}}", item["text"])
+        if args.dry_run:
+            pred = simulate_dry_run_prediction(item)
+            return idx, item, pred, json.dumps(pred, ensure_ascii=False), None, 0.0
+        pred, raw_text, req_error, latency_ms = query_ollama(
+            host=args.host,
+            model=args.model,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            schema=schema,
+            timeout_s=args.timeout,
+        )
+        return idx, item, pred, raw_text, req_error, latency_ms
+
+    t0 = time.perf_counter()
+    workers = 1 if args.dry_run else max(1, args.workers)
+    ordered_outputs: list[tuple[dict[str, Any], dict[str, str] | None, str, str | None, float] | None] = [None] * len(items)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(eval_one, (i, it)) for i, it in enumerate(items)]
+        completed = 0
+        for fut in concurrent.futures.as_completed(futures):
+            idx, item, pred, raw_text, req_error, latency_ms = fut.result()
+            ordered_outputs[idx] = (item, pred, raw_text, req_error, latency_ms)
+            completed += 1
+            if (not args.dry_run) and (completed % 50 == 0 or completed == len(items)):
+                print(f"  [{args.model}] {completed}/{len(items)} evaluated...", flush=True)
+
+    elapsed = time.perf_counter() - t0
+
     per_type: dict[str, dict[str, Any]] = {
         et: {"total": 0, "caught": 0, "exact_fix": 0, "type_match": 0}
         for et in error_type_list
     }
-
     detailed_records: list[dict[str, Any]] = []
+    latencies_ms: list[float] = []
     error_items = 0
     clean_items = 0
     caught_count = 0
@@ -417,26 +489,10 @@ def main(argv: list[str] | None = None) -> int:
     false_positive_count = 0
     failed_requests = 0
 
-    t0 = time.perf_counter()
-    for item in items:
-        user_prompt = user_template.replace("{{sentence}}", item["text"])
-        if args.dry_run:
-            pred = simulate_dry_run_prediction(item)
-            raw_text = json.dumps(pred, ensure_ascii=False)
-            req_error = None
-        else:
-            pred, raw_text, req_error = query_ollama(
-                host=args.host,
-                model=args.model,
-                system_prompt=system_prompt,
-                user_prompt=user_prompt,
-                schema=schema,
-                timeout_s=args.timeout,
-            )
-            if req_error and "Connection error" in req_error:
-                print(f"ERROR: Cannot reach Ollama at {args.host} ({req_error})", file=sys.stderr)
-                return 2
-
+    for entry in ordered_outputs:
+        assert entry is not None
+        item, pred, raw_text, req_error, latency_ms = entry
+        latencies_ms.append(latency_ms)
         if pred is None:
             failed_requests += 1
 
@@ -473,21 +529,26 @@ def main(argv: list[str] | None = None) -> int:
                 "text": item["text"],
                 "gold_corrected": item["corrected"],
                 "prediction": pred,
+                "latency_ms": round(latency_ms, 1),
                 "raw_response": raw_text if req_error else None,
                 "request_error": req_error,
                 **scored,
             }
         )
 
-    elapsed = time.perf_counter() - t0
-
     per_type_summary: dict[str, dict[str, Any]] = {}
     all_types_above_70 = True
+    min_cat_name = "n/a"
+    min_cat_pct = 100.0
     for et, stats in per_type.items():
         tot = stats["total"]
         catch_pct = pct(stats["caught"], tot)
-        if tot > 0 and catch_pct < 70.0:
-            all_types_above_70 = False
+        if tot > 0:
+            if catch_pct < 70.0:
+                all_types_above_70 = False
+            if catch_pct <= min_cat_pct:
+                min_cat_pct = catch_pct
+                min_cat_name = et
         per_type_summary[et] = {
             **stats,
             "catch_rate_pct": catch_pct,
@@ -521,9 +582,12 @@ def main(argv: list[str] | None = None) -> int:
         "type_match_rate_pct": pct(type_match_count, error_items),
         "false_positive_count": false_positive_count,
         "false_positive_rate_pct": fp_pct,
+        "min_category_name": min_cat_name,
+        "min_category_catch_rate_pct": min_cat_pct,
         "failed_requests": failed_requests,
         "passes_phase0_gate": passes_gate,
         "elapsed_seconds": round(elapsed, 3),
+        "avg_latency_ms": round(statistics.mean(latencies_ms), 1) if latencies_ms else 0.0,
         "per_error_type": per_type_summary,
         "records": detailed_records,
     }
