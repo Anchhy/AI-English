@@ -1,10 +1,11 @@
 /**
- * SQLite DDL matching `docs/architecture.md` Section 6:
- * sessions, messages, mistakes, flashcards (SM-2), and wrong-correction reports.
+ * SQLite DDL matching `docs/architecture.md` Section 6 + Weeks 6-8 Downloader state:
+ * v1: sessions, messages, mistakes, flashcards (SM-2), reports
+ * v2: model_downloads (resumable GGUF pack state + SHA-256 verification), app_settings
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
-export const CREATE_TABLES_SQL = `
+export const CREATE_TABLES_V1_SQL = `
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -67,3 +68,30 @@ CREATE TABLE IF NOT EXISTS reports (
   FOREIGN KEY (mistake_id) REFERENCES mistakes(id) ON DELETE SET NULL
 );
 `;
+
+export const MIGRATE_V2_SQL = `
+CREATE TABLE IF NOT EXISTS model_downloads (
+  pack_id TEXT PRIMARY KEY,
+  tier TEXT NOT NULL CHECK (tier IN ('lite', 'standard')),
+  filename TEXT NOT NULL,
+  url TEXT NOT NULL,
+  expected_bytes INTEGER NOT NULL,
+  expected_sha256 TEXT NOT NULL,
+  downloaded_bytes INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'not_downloaded'
+    CHECK (status IN ('not_downloaded', 'downloading', 'paused', 'verifying', 'ready', 'corrupt', 'error')),
+  resume_data_json TEXT,
+  local_uri TEXT,
+  verified_sha256 TEXT,
+  last_error TEXT,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`;
+
+export const CREATE_TABLES_SQL = `${CREATE_TABLES_V1_SQL}\n${MIGRATE_V2_SQL}`;

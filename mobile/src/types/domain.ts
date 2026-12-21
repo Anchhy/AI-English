@@ -86,6 +86,11 @@ export interface SessionRecord {
   ended_at: string | null;
 }
 
+export interface SessionSummaryRecord extends SessionRecord {
+  message_count: number;
+  last_message_text: string | null;
+}
+
 export interface MessageRecord {
   id: number;
   session_id: number;
@@ -132,3 +137,57 @@ export interface WrongCorrectionReport {
 }
 
 export type DevicePackTier = 'lite' | 'standard';
+
+export type ModelDownloadStatus =
+  | 'not_downloaded'
+  | 'downloading'
+  | 'paused'
+  | 'verifying'
+  | 'ready'
+  | 'corrupt'
+  | 'error';
+
+export interface ModelPackSpec {
+  id: string;
+  tier: DevicePackTier;
+  displayName: string;
+  modelFamily: string;
+  quantization: string;
+  filename: string;
+  downloadUrl: string;
+  expectedBytes: number;
+  expectedSha256: string;
+  minRamGb: number;
+  recommendedCtx: number;
+  license: string;
+  isDiagnosticProbe?: boolean;
+}
+
+export interface ModelDownloadRecord {
+  pack_id: string;
+  tier: DevicePackTier;
+  filename: string;
+  url: string;
+  expected_bytes: number;
+  expected_sha256: string;
+  downloaded_bytes: number;
+  status: ModelDownloadStatus;
+  resume_data_json: string | null;
+  local_uri: string | null;
+  verified_sha256: string | null;
+  last_error: string | null;
+  updated_at: string;
+}
+
+export interface ChatTurnMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface InferenceMetrics {
+  backend: 'llama.rn' | 'ollama-lan-dev' | 'offline-preview';
+  activeModelId: string | null;
+  lastChatLatencyMs: number | null;
+  lastCorrectionLatencyMs: number | null;
+  lastTokensPerSec: number | null;
+}

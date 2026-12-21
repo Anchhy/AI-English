@@ -1,30 +1,94 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   FlatList,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { CEFR_LEVELS, getScenariosByLevel } from '../services/bundledContent';
-import type { CefrLevel, Scenario } from '../types/domain';
+import { listRecentSessions } from '../db/repository';
+import {
+  CEFR_LEVELS,
+  getScenarioById,
+  getScenariosByLevel,
+} from '../services/bundledContent';
+import type { CefrLevel, Scenario, SessionSummaryRecord } from '../types/domain';
 
 interface Props {
-  onSelectScenario: (scenario: Scenario) => void;
+  onSelectScenario: (scenario: Scenario, resumeSessionId?: number) => void;
 }
 
 export function ScenariosScreen({ onSelectScenario }: Props) {
   const [selectedLevel, setSelectedLevel] = useState<CefrLevel | 'ALL'>('ALL');
-  const scenarios = getScenariosByLevel(selectedLevel);
+  const [coreMvpOnly, setCoreMvpOnly] = useState<boolean>(true);
+  const [recentSessions, setRecentSessions] = useState<SessionSummaryRecord[]>([]);
+
+  const loadHistory = useCallback(async () => {
+    const rows = await listRecentSessions(5);
+    setRecentSessions(rows);
+  }, []);
+
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
+
+  const scenarios = getScenariosByLevel(selectedLevel, coreMvpOnly);
 
   return (
     <View style={styles.container}>
       <View style={styles.banner}>
-        <Text style={styles.bannerTitle}>100% Offline Bundled Content Ready</Text>
+        <View style={styles.bannerTop}>
+          <Text style={styles.bannerTitle}>Offline Roleplay Library</Text>
+          <View style={styles.scopeToggle}>
+            <Pressable
+              onPress={() => setCoreMvpOnly(true)}
+              style={[styles.scopeBtn, coreMvpOnly && styles.scopeBtnActive]}
+            >
+              <Text style={[styles.scopeText, coreMvpOnly && styles.scopeTextActive]}>
+                Core 12 MVP
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setCoreMvpOnly(false)}
+              style={[styles.scopeBtn, !coreMvpOnly && styles.scopeBtnActive]}
+            >
+              <Text style={[styles.scopeText, !coreMvpOnly && styles.scopeTextActive]}>
+                All 20
+              </Text>
+            </Pressable>
+          </View>
+        </View>
         <Text style={styles.bannerSub}>
-          20 roleplay scenarios work immediately offline while on-device GGUF models are set up.
+          Practice immediately offline, or load an on-device GGUF model in the Models tab.
         </Text>
       </View>
+
+      {recentSessions.length > 0 && (
+        <View style={styles.recentStrip}>
+          <Text style={styles.recentHeader}>Resume Recent Practice:</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {recentSessions.map((sess) => {
+              const sc = getScenarioById(sess.scenario_id);
+              if (!sc) return null;
+              return (
+                <Pressable
+                  key={sess.id}
+                  style={styles.recentChip}
+                  onPress={() => onSelectScenario(sc, sess.id)}
+                >
+                  <Text style={styles.recentChipTitle} numberOfLines={1}>
+                    {sc.title} ({sess.level})
+                  </Text>
+                  <Text style={styles.recentChipMeta}>
+                    {sess.message_count} msgs • Tap to resume
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
 
       <View style={styles.filterRow}>
         {(['ALL', ...CEFR_LEVELS] as const).map((lvl) => {
@@ -59,7 +123,7 @@ export function ScenariosScreen({ onSelectScenario }: Props) {
               Key phrase: &ldquo;{item.key_phrases[0]}&rdquo;
             </Text>
             <Pressable style={styles.startButton} onPress={() => onSelectScenario(item)}>
-              <Text style={styles.startButtonText}>Start Roleplay</Text>
+              <Text style={styles.startButtonText}>Start New Roleplay</Text>
             </Pressable>
           </View>
         )}
@@ -72,13 +136,52 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F6F8FA' },
   banner: {
     backgroundColor: '#E8F4FD',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#CFE6F8',
   },
+  bannerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   bannerTitle: { fontSize: 13, fontWeight: '700', color: '#0B4F71' },
-  bannerSub: { fontSize: 12, color: '#245E7D', marginTop: 2 },
+  bannerSub: { fontSize: 12, color: '#245E7D', marginTop: 4 },
+  scopeToggle: {
+    flexDirection: 'row',
+    backgroundColor: '#CFE6F8',
+    borderRadius: 8,
+    padding: 2,
+  },
+  scopeBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  scopeBtnActive: { backgroundColor: '#0B4F71' },
+  scopeText: { fontSize: 11, fontWeight: '700', color: '#0B4F71' },
+  scopeTextActive: { color: '#FFFFFF' },
+  recentStrip: {
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  recentHeader: { fontSize: 11, fontWeight: '700', color: '#475569', marginBottom: 6 },
+  recentChip: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginRight: 8,
+    maxWidth: 190,
+  },
+  recentChipTitle: { fontSize: 12, fontWeight: '700', color: '#1E3A8A' },
+  recentChipMeta: { fontSize: 11, color: '#64748B', marginTop: 1 },
   filterRow: {
     flexDirection: 'row',
     paddingHorizontal: 12,
