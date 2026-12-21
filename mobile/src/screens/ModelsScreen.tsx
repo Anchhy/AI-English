@@ -23,12 +23,21 @@ import {
   inferenceEngine,
   isNativeLlamaRnAvailable,
 } from '../services/inferenceAdapter';
+import { voiceMemoryCoordinator } from '../services/memoryCoordinator';
 import {
   checkCurrentNetworkGate,
   getFreeStorageBytes,
   modelDownloader,
 } from '../services/modelDownloader';
-import type { ModelDownloadRecord, ModelPackSpec } from '../types/domain';
+import {
+  isNativeWhisperRnAvailable,
+  voiceSttService,
+} from '../services/voiceSttService';
+import type {
+  ModelDownloadRecord,
+  ModelPackSpec,
+  VoiceMemoryStrategy,
+} from '../types/domain';
 
 export function ModelsScreen() {
   const [deviceProfile] = useState<DeviceCapabilityProfile>(() =>
@@ -43,6 +52,9 @@ export function ModelsScreen() {
   >({});
   const [verifyPctByPack, setVerifyPctByPack] = useState<Record<string, number>>({});
   const [loadingPackId, setLoadingPackId] = useState<string | null>(null);
+  const [memoryStrategy, setMemoryStrategy] = useState<VoiceMemoryStrategy>(
+    'sequential_unload_all'
+  );
 
   // Optional LAN Ollama dev bridge for testing inside Expo Go
   const [lanEnabled, setLanEnabled] = useState(
@@ -53,20 +65,31 @@ export function ModelsScreen() {
     inferenceEngine.lanBridgeConfig.modelTag
   );
 
-  const nativeAvailable = isNativeLlamaRnAvailable();
+  const nativeLlama = isNativeLlamaRnAvailable();
+  const nativeWhisper = isNativeWhisperRnAvailable();
   const metrics = inferenceEngine.getMetrics();
+  const latestVoiceTimings = voiceMemoryCoordinator.latestTimings;
 
   const refreshState = useCallback(async () => {
-    const [savedWifiOnly, netGate, freeDisk, dlRows, savedLanUrl, savedLanModel, savedLanOn] =
-      await Promise.all([
-        getAppSetting('wifi_only_downloads'),
-        checkCurrentNetworkGate(false),
-        getFreeStorageBytes(),
-        listModelDownloadRecords(),
-        getAppSetting('lan_ollama_url'),
-        getAppSetting('lan_ollama_model'),
-        getAppSetting('lan_ollama_enabled'),
-      ]);
+    const [
+      savedWifiOnly,
+      netGate,
+      freeDisk,
+      dlRows,
+      savedLanUrl,
+      savedLanModel,
+      savedLanOn,
+      activeStrategy,
+    ] = await Promise.all([
+      getAppSetting('wifi_only_downloads'),
+      checkCurrentNetworkGate(false),
+      getFreeStorageBytes(),
+      listModelDownloadRecords(),
+      getAppSetting('lan_ollama_url'),
+      getAppSetting('lan_ollama_model'),
+      getAppSetting('lan_ollama_enabled'),
+      voiceMemoryCoordinator.getActiveStrategy(),
+    ]);
 
     if (savedWifiOnly !== null) {
       setWifiOnly(savedWifiOnly !== 'false');
@@ -74,6 +97,7 @@ export function ModelsScreen() {
     setIsWifiConnected(netGate.isWifi);
     setIsOnline(netGate.isConnected);
     setFreeBytes(freeDisk);
+    setMemoryStrategy(activeStrategy);
 
     const map: Record<string, ModelDownloadRecord> = {};
     for (const r of dlRows) {
@@ -101,6 +125,11 @@ export function ModelsScreen() {
   async function toggleWifiOnly(next: boolean) {
     setWifiOnly(next);
     await setAppSetting('wifi_only_downloads', String(next));
+  }
+
+  async function handleSwitchMemoryStrategy(next: VoiceMemoryStrategy) {
+    setMemoryStrategy(next);
+    await voiceMemoryCoordinator.setActiveStrategy(next);
   }
 
   async function handleStartOrResume(pack: ModelPackSpec) {
@@ -144,25 +173,34 @@ export function ModelsScreen() {
   }
 
   async function handleDelete(pack: ModelPackSpec) {
-    if (inferenceEngine.activePack?.id === pack.id) {
+    if (pack.kind === 'llm' && inferenceEngine.activePack?.id === pack.id) {
       await inferenceEngine.releaseMemoryOnBackground();
+    }
+    if (pack.kind === 'stt' && voiceSttService.loadedWhisperPack?.id === pack.id) {
+      await voiceSttService.releaseWhisper();
     }
     const rec = await modelDownloader.deleteDownloadedPack(pack);
     setRecordsByPack((prev) => ({ ...prev, [pack.id]: rec }));
     setFreeBytes(await getFreeStorageBytes());
   }
 
-  async function handleLoadIntoLlama(pack: ModelPackSpec, rec: ModelDownloadRecord) {
+  async function handleActivatePack(pack: ModelPackSpec, rec: ModelDownloadRecord) {
     if (!rec.local_uri || rec.status !== 'ready') {
       Alert.alert('Model Not Ready', 'Download and verify SHA-256 first.');
       return;
     }
     setLoadingPackId(pack.id);
     try {
-      await inferenceEngine.loadVerifiedModel(pack, rec.local_uri);
-      await setAppSetting('active_pack_id', pack.id);
+      if (pack.kind === 'llm') {
+        await inferenceEngine.loadVerifiedModel(pack, rec.local_uri);
+        await setAppSetting('active_pack_id', pack.id);
+        Alert.alert('LLM Active On-Device', `${pack.displayName} loaded in llama.rn.`);
+      } else if (pack.kind === 'stt') {
+        await voiceSttService.loadWhisperModel(pack, rec.local_uri);
+        await setAppSetting('active_stt_pack_id', pack.id);
+        Alert.alert('Whisper STT Active', `${pack.displayName} loaded in whisper.rn.`);
+      }
       await refreshState();
-      Alert.alert('Model Active On-Device', `${pack.displayName} is loaded in llama.rn.`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       Alert.alert('Cannot Load Native Model', msg);
@@ -171,8 +209,12 @@ export function ModelsScreen() {
     }
   }
 
-  async function handleUnloadModel() {
-    await inferenceEngine.releaseMemoryOnBackground();
+  async function handleUnloadPack(pack: ModelPackSpec) {
+    if (pack.kind === 'llm') {
+      await inferenceEngine.releaseMemoryOnBackground();
+    } else if (pack.kind === 'stt') {
+      await voiceSttService.releaseWhisper();
+    }
     await refreshState();
   }
 
@@ -194,47 +236,93 @@ export function ModelsScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Device Hardware & Runtime Summary */}
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Device RAM & Inference Runtime</Text>
+        <Text style={styles.sectionTitle}>Device RAM & Native Inference Engines</Text>
         <Text style={styles.rowText}>
           Device: <Text style={styles.bold}>{deviceProfile.deviceName}</Text> ({deviceProfile.osSummary})
         </Text>
         <Text style={styles.rowText}>
-          Detected RAM:{' '}
+          RAM:{' '}
           <Text style={styles.bold}>
             {deviceProfile.detectedRamGb} GB
-            {deviceProfile.isRamEstimated ? ' (estimated fallback)' : ''}
+            {deviceProfile.isRamEstimated ? ' (est.)' : ''}
           </Text>{' '}
           → Recommended Tier:{' '}
           <Text style={styles.tierBadgeText}>
             {deviceProfile.recommendedTier.toUpperCase()}
-          </Text>
-        </Text>
-        <Text style={styles.rowText}>
-          Free Storage:{' '}
+          </Text>{' '}
+          • Free Disk:{' '}
           <Text style={styles.bold}>
             {freeBytes !== null ? formatBytes(freeBytes) : 'Unknown'}
           </Text>
         </Text>
         <Text style={styles.rowText}>
-          Native C++ `llama.rn`:{' '}
-          <Text style={[styles.bold, { color: nativeAvailable ? '#15803D' : '#B45309' }]}>
-            {nativeAvailable
-              ? 'Linked (Custom Dev Client / APK)'
-              : 'Not Linked (Running inside Expo Go)'}
+          `llama.rn`:{' '}
+          <Text style={[styles.bold, { color: nativeLlama ? '#15803D' : '#B45309' }]}>
+            {nativeLlama ? 'Linked' : 'Expo Go Stub'}
+          </Text>{' '}
+          • `whisper.rn`:{' '}
+          <Text style={[styles.bold, { color: nativeWhisper ? '#15803D' : '#B45309' }]}>
+            {nativeWhisper ? 'Linked' : 'Expo Go Stub'}
           </Text>
         </Text>
         <Text style={styles.rowText}>
-          Active Engine: <Text style={styles.bold}>{metrics.backend}</Text>
+          Active LLM: <Text style={styles.bold}>{metrics.backend}</Text>
           {metrics.activeModelId ? ` (${metrics.activeModelId})` : ''}
         </Text>
-        {(metrics.lastChatLatencyMs !== null ||
-          metrics.lastCorrectionLatencyMs !== null) && (
+        {(metrics.lastChatLatencyMs !== null || latestVoiceTimings !== null) && (
           <Text style={styles.telemetryText}>
-            Last Chat: {metrics.lastChatLatencyMs ?? '—'} ms
-            {metrics.lastTokensPerSec ? ` (${metrics.lastTokensPerSec} tok/s)` : ''} • Last
-            Correction: {metrics.lastCorrectionLatencyMs ?? '—'} ms
+            Chat: {metrics.lastChatLatencyMs ?? '—'} ms
+            {metrics.lastTokensPerSec ? ` (${metrics.lastTokensPerSec} tok/s)` : ''} • Fix:{' '}
+            {metrics.lastCorrectionLatencyMs ?? '—'} ms
+            {latestVoiceTimings
+              ? `\nVoice Turn (${latestVoiceTimings.strategy}): STT ${latestVoiceTimings.sttMs}ms + LLM ${latestVoiceTimings.llmReplyMs}ms + TTS ${latestVoiceTimings.ttsStartMs}ms = ${latestVoiceTimings.totalTurnMs}ms`
+              : ''}
           </Text>
         )}
+      </View>
+
+      {/* Weeks 19-20 Voice Memory Strategy Comparison Switcher */}
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>
+          Voice Memory Strategy (Weeks 19–20 Comparison)
+        </Text>
+        <Text style={styles.subText}>
+          Compare keeping the LLM resident vs. unloading between STT/LLM/TTS on 4 GB phones:
+        </Text>
+        <View style={styles.strategyRow}>
+          <Pressable
+            onPress={() => handleSwitchMemoryStrategy('sequential_unload_all')}
+            style={[
+              styles.stratBtn,
+              memoryStrategy === 'sequential_unload_all' && styles.stratBtnActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.stratText,
+                memoryStrategy === 'sequential_unload_all' && styles.stratTextActive,
+              ]}
+            >
+              Sequential Unload (4 GB Safe)
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => handleSwitchMemoryStrategy('resident_llm_swap_audio')}
+            style={[
+              styles.stratBtn,
+              memoryStrategy === 'resident_llm_swap_audio' && styles.stratBtnActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.stratText,
+                memoryStrategy === 'resident_llm_swap_audio' && styles.stratTextActive,
+              ]}
+            >
+              Resident LLM (6+ GB Fast)
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* Network & Wi-Fi Guard */}
@@ -243,7 +331,6 @@ export function ModelsScreen() {
           <View style={{ flex: 1, paddingRight: 10 }}>
             <Text style={styles.sectionTitle}>Wi-Fi-Only Download Guard</Text>
             <Text style={styles.subText}>
-              Status:{' '}
               {!isOnline
                 ? 'Offline'
                 : isWifiConnected
@@ -255,7 +342,7 @@ export function ModelsScreen() {
         </View>
       </View>
 
-      {/* Model Packs + 7.5 KB Self-Test Probe */}
+      {/* LLM + Whisper STT + 7.5 KB Self-Test Probe Packs */}
       {MODEL_PACKS.map((pack) => {
         const rec = recordsByPack[pack.id];
         const status = rec?.status ?? 'not_downloaded';
@@ -266,7 +353,9 @@ export function ModelsScreen() {
             : 0;
         const isRecommended =
           !pack.isDiagnosticProbe && pack.tier === deviceProfile.recommendedTier;
-        const isLoaded = inferenceEngine.activePack?.id === pack.id;
+        const isLoaded =
+          (pack.kind === 'llm' && inferenceEngine.activePack?.id === pack.id) ||
+          (pack.kind === 'stt' && voiceSttService.loadedWhisperPack?.id === pack.id);
 
         return (
           <View
@@ -275,16 +364,14 @@ export function ModelsScreen() {
           >
             <View style={styles.packHeader}>
               <Text style={styles.packTitle}>{pack.displayName}</Text>
-              {isRecommended && (
-                <Text style={styles.recPill}>RECOMMENDED</Text>
-              )}
+              {isRecommended && <Text style={styles.recPill}>RECOMMENDED</Text>}
             </View>
             <Text style={styles.subText}>
-              Size: {formatBytes(pack.expectedBytes)} • License: {pack.license} • Min RAM:{' '}
-              {pack.minRamGb} GB
+              {pack.kind.toUpperCase()} • {formatBytes(pack.expectedBytes)} •{' '}
+              {pack.license} • Min RAM: {pack.minRamGb} GB
             </Text>
             <Text style={styles.hashText}>
-              Expected SHA-256: {pack.expectedSha256.slice(0, 20)}…
+              SHA-256: {pack.expectedSha256.slice(0, 20)}…
             </Text>
 
             <View style={styles.progressTrack}>
@@ -346,17 +433,19 @@ export function ModelsScreen() {
                   style={[styles.primaryBtn, isLoaded && styles.loadedBtn]}
                   onPress={() =>
                     isLoaded
-                      ? handleUnloadModel()
-                      : handleLoadIntoLlama(pack, rec!)
+                      ? handleUnloadPack(pack)
+                      : handleActivatePack(pack, rec!)
                   }
                   disabled={loadingPackId === pack.id}
                 >
                   <Text style={styles.primaryBtnText}>
                     {loadingPackId === pack.id
-                      ? 'Initializing llama.rn...'
+                      ? 'Loading native context...'
                       : isLoaded
                         ? 'Active in RAM (Tap to Unload)'
-                        : 'Load in llama.rn'}
+                        : pack.kind === 'llm'
+                          ? 'Load in llama.rn'
+                          : 'Load in whisper.rn'}
                   </Text>
                 </Pressable>
               )}
@@ -380,8 +469,7 @@ export function ModelsScreen() {
           <View style={{ flex: 1, paddingRight: 10 }}>
             <Text style={styles.sectionTitle}>Developer LAN Ollama Bridge (Expo Go)</Text>
             <Text style={styles.subText}>
-              Test real LLM chat + grammar correction on your phone over Wi-Fi before
-              building the Android NDK Dev Client.
+              Test live LLM roleplays & grammar checks over Wi-Fi inside Expo Go.
             </Text>
           </View>
           <Switch value={lanEnabled} onValueChange={handleApplyLanBridge} />
@@ -436,9 +524,22 @@ const styles = StyleSheet.create({
     color: '#0369A1',
     marginTop: 6,
     fontWeight: '600',
+    lineHeight: 18,
   },
   bold: { fontWeight: '700', color: '#0F172A' },
   tierBadgeText: { fontWeight: '800', color: '#1D4ED8' },
+  strategyRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  stratBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  stratBtnActive: { backgroundColor: '#1D4ED8' },
+  stratText: { fontSize: 11, fontWeight: '700', color: '#334155' },
+  stratTextActive: { color: '#FFFFFF' },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

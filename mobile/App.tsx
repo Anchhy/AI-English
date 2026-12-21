@@ -9,23 +9,30 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { OnboardingModal } from './src/components/OnboardingModal';
+import { PaywallModal } from './src/components/PaywallModal';
 import { getModelPackById } from './src/config/modelManifest';
 import {
   getAppSetting,
   getDatabase,
   getModelDownloadRecord,
+  logLocalEvent,
+  setAppSetting,
 } from './src/db/repository';
+import { detectDeviceCapabilities } from './src/services/deviceTier';
 import {
   inferenceEngine,
   isNativeLlamaRnAvailable,
 } from './src/services/inferenceAdapter';
+import { voiceMemoryCoordinator } from './src/services/memoryCoordinator';
 import { ScenariosScreen } from './src/screens/ScenariosScreen';
 import { RoleplaySessionScreen } from './src/screens/RoleplaySessionScreen';
 import { WordListScreen } from './src/screens/WordListScreen';
 import { GrammarCheatSheetsScreen } from './src/screens/GrammarCheatSheetsScreen';
 import { ReviewAndTierScreen } from './src/screens/ReviewAndTierScreen';
 import { ModelsScreen } from './src/screens/ModelsScreen';
-import type { Scenario } from './src/types/domain';
+import { ENTITLEMENT_SETTING_KEY } from './src/utils/entitlementPolicy';
+import type { EntitlementPlan, Scenario } from './src/types/domain';
 
 type TabKey = 'scenarios' | 'words' | 'grammar' | 'review' | 'models';
 
@@ -37,26 +44,35 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'models', label: 'Models' },
 ];
 
+const ONBOARDING_KEY = 'onboarding_completed_v1';
+
 export default function App() {
   const [dbReady, setDbReady] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>('scenarios');
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showPaywall, setShowPaywall] = useState(false);
+  const [entitlementPlan, setEntitlementPlan] = useState<EntitlementPlan>('free');
   const [activeSessionState, setActiveSessionState] = useState<{
     scenario: Scenario;
     resumeSessionId?: number;
   } | null>(null);
+
+  const deviceProfile = detectDeviceCapabilities();
 
   useEffect(() => {
     let mounted = true;
     (async () => {
       await getDatabase();
 
-      // Restore persisted LAN Ollama dev bridge or verified on-device GGUF pack
-      const [lanOn, lanUrl, lanModel, savedPackId] = await Promise.all([
-        getAppSetting('lan_ollama_enabled'),
-        getAppSetting('lan_ollama_url'),
-        getAppSetting('lan_ollama_model'),
-        getAppSetting('active_pack_id'),
-      ]);
+      const [lanOn, lanUrl, lanModel, savedPackId, onboarded, savedPlan] =
+        await Promise.all([
+          getAppSetting('lan_ollama_enabled'),
+          getAppSetting('lan_ollama_url'),
+          getAppSetting('lan_ollama_model'),
+          getAppSetting('active_pack_id'),
+          getAppSetting(ONBOARDING_KEY),
+          getAppSetting(ENTITLEMENT_SETTING_KEY),
+        ]);
 
       if (lanOn === 'true' && lanUrl) {
         inferenceEngine.configureLanBridge({
@@ -66,6 +82,18 @@ export default function App() {
         });
       }
 
+      if (
+        savedPlan === 'free' ||
+        savedPlan === 'pro_lifetime' ||
+        savedPlan === 'pro_monthly'
+      ) {
+        setEntitlementPlan(savedPlan);
+      }
+
+      if (onboarded !== 'true') {
+        setShowOnboarding(true);
+      }
+
       if (savedPackId && isNativeLlamaRnAvailable()) {
         const pack = getModelPackById(savedPackId);
         const rec = await getModelDownloadRecord(savedPackId);
@@ -73,7 +101,7 @@ export default function App() {
           try {
             await inferenceEngine.loadVerifiedModel(pack, rec.local_uri);
           } catch {
-            // Leave unloaded if previous model file was moved or low memory
+            // Leave unloaded if low memory on cold boot
           }
         }
       }
@@ -85,7 +113,7 @@ export default function App() {
 
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'background') {
-        inferenceEngine.releaseMemoryOnBackground();
+        voiceMemoryCoordinator.releaseAllOnBackground();
       }
     });
     return () => {
@@ -94,11 +122,30 @@ export default function App() {
     };
   }, []);
 
+  async function completeOnboarding(openModels: boolean) {
+    await setAppSetting(ONBOARDING_KEY, 'true');
+    await logLocalEvent('onboarding_completed', {
+      recommended_tier: deviceProfile.recommendedTier,
+      opened_models_first: openModels,
+    });
+    setShowOnboarding(false);
+    if (openModels) {
+      setActiveTab('models');
+    }
+  }
+
+  async function handleSelectPlan(plan: EntitlementPlan) {
+    setEntitlementPlan(plan);
+    await setAppSetting(ENTITLEMENT_SETTING_KEY, plan);
+    await logLocalEvent('entitlement_changed', { plan });
+    setShowPaywall(false);
+  }
+
   if (!dbReady) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#1D4ED8" />
-        <Text style={styles.loadingText}>Initializing offline SQLite v2 database...</Text>
+        <Text style={styles.loadingText}>Initializing offline SQLite v3 database...</Text>
       </SafeAreaView>
     );
   }
@@ -106,6 +153,19 @@ export default function App() {
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar style="dark" />
+      <OnboardingModal
+        visible={showOnboarding}
+        deviceProfile={deviceProfile}
+        onStartBundledNow={() => completeOnboarding(false)}
+        onGoToModelDownloads={() => completeOnboarding(true)}
+      />
+      <PaywallModal
+        visible={showPaywall}
+        currentPlan={entitlementPlan}
+        onSelectPlan={handleSelectPlan}
+        onClose={() => setShowPaywall(false)}
+      />
+
       {activeSessionState ? (
         <RoleplaySessionScreen
           scenario={activeSessionState.scenario}
@@ -116,21 +176,32 @@ export default function App() {
         <>
           <View style={styles.topBar}>
             <Text style={styles.appTitle}>Pocket English Tutor</Text>
-            <Text style={styles.offlineBadge}>OFFLINE • KHMER EDITION</Text>
+            <Pressable onPress={() => setShowPaywall(true)}>
+              <Text style={styles.offlineBadge}>
+                {entitlementPlan === 'free' ? 'OFFLINE • FREE' : 'OFFLINE • PRO'}
+              </Text>
+            </Pressable>
           </View>
 
           <View style={styles.body}>
             {activeTab === 'scenarios' && (
               <ScenariosScreen
+                entitlementPlan={entitlementPlan}
                 onSelectScenario={(scenario, resumeSessionId) =>
                   setActiveSessionState({ scenario, resumeSessionId })
                 }
+                onOpenPaywall={() => setShowPaywall(true)}
               />
             )}
             {activeTab === 'words' && <WordListScreen />}
             {activeTab === 'grammar' && <GrammarCheatSheetsScreen />}
             {activeTab === 'review' && (
-              <ReviewAndTierScreen onOpenModelsTab={() => setActiveTab('models')} />
+              <ReviewAndTierScreen
+                entitlementPlan={entitlementPlan}
+                onOpenModelsTab={() => setActiveTab('models')}
+                onOpenGrammarTab={() => setActiveTab('grammar')}
+                onOpenPaywall={() => setShowPaywall(true)}
+              />
             )}
             {activeTab === 'models' && <ModelsScreen />}
           </View>

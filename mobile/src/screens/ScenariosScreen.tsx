@@ -7,26 +7,45 @@ import {
   Text,
   View,
 } from 'react-native';
-import { listRecentSessions } from '../db/repository';
+import { getWeeklySummaryStats, listRecentSessions } from '../db/repository';
 import {
   CEFR_LEVELS,
   getScenarioById,
   getScenariosByLevel,
 } from '../services/bundledContent';
-import type { CefrLevel, Scenario, SessionSummaryRecord } from '../types/domain';
+import { canAccessScenario } from '../utils/entitlementPolicy';
+import type {
+  CefrLevel,
+  EntitlementPlan,
+  Scenario,
+  SessionSummaryRecord,
+} from '../types/domain';
 
 interface Props {
+  entitlementPlan: EntitlementPlan;
   onSelectScenario: (scenario: Scenario, resumeSessionId?: number) => void;
+  onOpenPaywall: () => void;
 }
 
-export function ScenariosScreen({ onSelectScenario }: Props) {
+export function ScenariosScreen({
+  entitlementPlan,
+  onSelectScenario,
+  onOpenPaywall,
+}: Props) {
   const [selectedLevel, setSelectedLevel] = useState<CefrLevel | 'ALL'>('ALL');
-  const [coreMvpOnly, setCoreMvpOnly] = useState<boolean>(true);
+  const [coreMvpOnly, setCoreMvpOnly] = useState<boolean>(false);
   const [recentSessions, setRecentSessions] = useState<SessionSummaryRecord[]>([]);
+  const [completedScenarios, setCompletedScenarios] = useState<number>(0);
+  const [streakDays, setStreakDays] = useState<number>(0);
 
   const loadHistory = useCallback(async () => {
-    const rows = await listRecentSessions(5);
+    const [rows, weekly] = await Promise.all([
+      listRecentSessions(5),
+      getWeeklySummaryStats(),
+    ]);
     setRecentSessions(rows);
+    setCompletedScenarios(weekly.distinctScenariosCompleted);
+    setStreakDays(weekly.currentStreakDays);
   }, []);
 
   useEffect(() => {
@@ -39,14 +58,16 @@ export function ScenariosScreen({ onSelectScenario }: Props) {
     <View style={styles.container}>
       <View style={styles.banner}>
         <View style={styles.bannerTop}>
-          <Text style={styles.bannerTitle}>Offline Roleplay Library</Text>
+          <Text style={styles.bannerTitle}>
+            🔥 {streakDays}d Streak • 7-Day Pilot: {Math.min(7, completedScenarios)}/7 Scenarios
+          </Text>
           <View style={styles.scopeToggle}>
             <Pressable
               onPress={() => setCoreMvpOnly(true)}
               style={[styles.scopeBtn, coreMvpOnly && styles.scopeBtnActive]}
             >
               <Text style={[styles.scopeText, coreMvpOnly && styles.scopeTextActive]}>
-                Core 12 MVP
+                Free 12
               </Text>
             </Pressable>
             <Pressable
@@ -60,7 +81,8 @@ export function ScenariosScreen({ onSelectScenario }: Props) {
           </View>
         </View>
         <Text style={styles.bannerSub}>
-          Practice immediately offline, or load an on-device GGUF model in the Models tab.
+          Plan: {entitlementPlan === 'free' ? 'Free Core 12' : 'Pro All 20 Unlocked ✓'} •
+          Text & offline voice ready
         </Text>
       </View>
 
@@ -109,24 +131,37 @@ export function ScenariosScreen({ onSelectScenario }: Props) {
         data={scenarios}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
-        renderItem={({ item }) => (
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>{item.title}</Text>
-              <View style={styles.levelBadge}>
-                <Text style={styles.levelBadgeText}>{item.level}</Text>
+        renderItem={({ item }) => {
+          const unlocked = canAccessScenario(item.id, entitlementPlan);
+          return (
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardTitle}>{item.title}</Text>
+                <View style={styles.badgesWrap}>
+                  {!unlocked && <Text style={styles.proBadge}>PRO</Text>}
+                  <View style={styles.levelBadge}>
+                    <Text style={styles.levelBadgeText}>{item.level}</Text>
+                  </View>
+                </View>
               </View>
+              <Text style={styles.roleText}>Partner: {item.ai_role}</Text>
+              <Text style={styles.goalText}>Goal: {item.learner_goal}</Text>
+              <Text style={styles.phrasePreview}>
+                Key phrase: &ldquo;{item.key_phrases[0]}&rdquo;
+              </Text>
+              <Pressable
+                style={[styles.startButton, !unlocked && styles.lockedButton]}
+                onPress={() =>
+                  unlocked ? onSelectScenario(item) : onOpenPaywall()
+                }
+              >
+                <Text style={styles.startButtonText}>
+                  {unlocked ? 'Start Roleplay' : '🔒 Unlock Pro Scenario Pack'}
+                </Text>
+              </Pressable>
             </View>
-            <Text style={styles.roleText}>Partner: {item.ai_role}</Text>
-            <Text style={styles.goalText}>Goal: {item.learner_goal}</Text>
-            <Text style={styles.phrasePreview}>
-              Key phrase: &ldquo;{item.key_phrases[0]}&rdquo;
-            </Text>
-            <Pressable style={styles.startButton} onPress={() => onSelectScenario(item)}>
-              <Text style={styles.startButtonText}>Start New Roleplay</Text>
-            </Pressable>
-          </View>
-        )}
+          );
+        }}
       />
     </View>
   );
@@ -146,8 +181,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  bannerTitle: { fontSize: 13, fontWeight: '700', color: '#0B4F71' },
-  bannerSub: { fontSize: 12, color: '#245E7D', marginTop: 4 },
+  bannerTitle: { fontSize: 12, fontWeight: '800', color: '#0B4F71' },
+  bannerSub: { fontSize: 11, color: '#245E7D', marginTop: 4 },
   scopeToggle: {
     flexDirection: 'row',
     backgroundColor: '#CFE6F8',
@@ -215,6 +250,16 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   cardTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A', flex: 1, paddingRight: 8 },
+  badgesWrap: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  proBadge: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#92400E',
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 5,
+  },
   levelBadge: {
     backgroundColor: '#DBEAFE',
     paddingHorizontal: 8,
@@ -231,5 +276,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: 'center',
   },
+  lockedButton: { backgroundColor: '#334155' },
   startButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
 });

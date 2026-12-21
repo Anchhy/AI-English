@@ -90,15 +90,17 @@ test('Wi-Fi download gate blocks cellular when Wi-Fi-only is active and allows W
   );
 });
 
-test('Model pack manifest contains verified 64-hex SHA-256 digests and Apache-2.0 GGUF packs', () => {
-  assert.equal( getProductionModelPacks().length, 2 );
+test('Model pack manifest contains verified 64-hex SHA-256 digests and permissive LLM/STT packs', () => {
+  assert.equal(getProductionModelPacks('llm').length, 2);
+  assert.equal(getProductionModelPacks('stt').length, 2);
+  assert.equal(getProductionModelPacks().length, 4);
   for (const pack of MODEL_PACKS) {
     assert.match(pack.expectedSha256, /^[0-9a-f]{64}$/);
     assert.ok(pack.expectedBytes > 0);
-    assert.equal(pack.license, 'Apache-2.0');
+    assert.ok(pack.license === 'Apache-2.0' || pack.license === 'MIT');
   }
-  assert.equal(getDefaultPackForTier('lite').id, 'lite-qwen3-1.7b-q4km');
-  assert.equal(getDefaultPackForTier('standard').id, 'standard-qwen3-4b-q4km');
+  assert.equal(getDefaultPackForTier('lite', 'llm').id, 'lite-qwen3-1.7b-q4km');
+  assert.equal(getDefaultPackForTier('standard', 'llm').id, 'standard-qwen3-4b-q4km');
 });
 
 test('Context builder limits chat history to last 8 turns and enforces GBNF correction schema', () => {
@@ -148,8 +150,8 @@ test('Context builder limits chat history to last 8 turns and enforces GBNF corr
   assert.equal(safeFallback.corrected, 'Hello there!');
 });
 
-test('SQLite v2 schema defines model_downloads and app_settings tables and AsyncMutex serializes tasks', async () => {
-  assert.equal(SCHEMA_VERSION, 2);
+test('SQLite v2+ schema defines model_downloads and app_settings tables and AsyncMutex serializes tasks', async () => {
+  assert.ok(SCHEMA_VERSION >= 2);
   assert.ok(CREATE_TABLES_SQL.includes('CREATE TABLE IF NOT EXISTS model_downloads'));
   assert.ok(CREATE_TABLES_SQL.includes('CREATE TABLE IF NOT EXISTS app_settings'));
 

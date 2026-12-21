@@ -2,25 +2,33 @@
   "expo": {
     "name": "Pocket English Tutor",
     "slug": "pocket-english-tutor",
-    "version": "0.2.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "android": {
-      "package": "kh.pocketenglishtutor.app"
+      "package": "kh.pocketenglishtutor.app",
+      "permissions": [
+        "RECORD_AUDIO"
+      ]
     },
     "ios": {
       "bundleIdentifier": "kh.pocketenglishtutor.app",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Pocket English Tutor records your voice offline on-device so Whisper can transcribe your English speaking practice."
+      }
     },
     "plugins": [
       "expo-sqlite",
       "llama.rn",
+      "./plugins/withAndroid16KbAlignment",
       [
         "expo-build-properties",
         {
           "android": {
             "minSdkVersion": 26,
+            "targetSdkVersion": 35,
             "buildArchs": ["arm64-v8a"]
           }
         }

@@ -3,6 +3,7 @@ import errorTypesBundle from '../bundled/error_types.json';
 import wordlistBundle from '../bundled/cefr_wordlist.json';
 import cheatsheetsBundle from '../bundled/grammar_cheatsheets.json';
 
+import { CORE_12_SCENARIO_IDS } from '../utils/entitlementPolicy';
 import type {
   CefrLevel,
   CefrWordEntry,
@@ -12,26 +13,8 @@ import type {
   Scenario,
 } from '../types/domain';
 
+export { CORE_12_SCENARIO_IDS };
 export const CEFR_LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
-
-/**
- * Core 12 MVP scenarios selected across A1-C1 per the 24-Week Solo Plan:
- * "Start with 12 strong scenarios and grow toward 20 after the pilot."
- */
-export const CORE_12_SCENARIO_IDS = new Set<string>([
-  'a1-cafe-order',
-  'a1-asking-directions',
-  'a1-self-intro-small-talk',
-  'a2-hotel-checkin',
-  'a2-doctor-visit',
-  'a2-restaurant-wrong-order',
-  'b1-office-small-talk',
-  'b1-daily-standup-update',
-  'b1-rescheduling-meeting',
-  'b2-job-interview',
-  'b2-disagreeing-politely-work',
-  'c1-salary-scope-negotiation',
-]);
 
 export function getAllScenarios(): Scenario[] {
   return scenariosBundle.scenarios as Scenario[];

@@ -1,81 +1,62 @@
-# Pocket English Tutor
+# Pocket English Tutor (v1.0.0 — Full 24-Week Roadmap Complete)
 
 **Pocket English Tutor** is an offline, on-device AI English tutor app built for **native Khmer (ភាសាខ្មែរ) speakers** (CEFR A1–C1) learning everyday, academic, and workplace English.
 
-Everything runs locally on the learner's phone after a one-time model download—no user accounts, no cloud inference bills, and full privacy. Roleplay conversation and grammar correction run as **two separate LLM calls**:
-1. **Chat call** (`llama.cpp` / `llama.rn`): streams short, CEFR-matched in-character replies without interrupting flow.
-2. **Correction call** (`llama.cpp` / `llama.rn` + GBNF grammar): outputs strictly constrained JSON (`{original, corrected, error_type}`) mapped to a human-reviewed English + Khmer explanation table.
+Everything runs locally on the learner's phone after a one-time Wi-Fi model download—no user accounts, no cloud inference bills, and 100% on-device privacy.
 
-> **Current status:** Completed through **Week 8** (Phase 0 Validation + Phase 1 App Shell, SQLite v2, Resumable Wi-Fi Downloader, Chunked SHA-256 Verifier & `llama.rn` On-Device Inference).
-> - **Weeks 1–3 (Phase 0):** Khmer learner niche, 15-category error taxonomy, 510-sentence synthetic benchmark + local corpus importers, 20 CEFR A1–C1 scenarios, Chat/Correction prompts + GBNF grammar, candidate model license/footprint audit, QLoRA contingency plan, and local Ollama benchmark & comparison suite.
-> - **Weeks 4–5 (App Shell & SQLite v2):** Bundled 100-word CEFR A1–C1 dictionary, 15 Khmer-tailored grammar cheat sheets with quizzes, Core 12 MVP vs. All 20 scenario browser, session history & resumption, sliding-window SQLite context builder (last 8 messages), and SM-2 flashcard scheduling.
-> - **Weeks 6–8 (Downloader & `llama.rn` Inference):** Physical RAM detection (`Lite` ~4 GB vs. `Standard` 6+ GB), verified Hugging Face GGUF manifest with real SHA-256 digests, Wi-Fi-only resumable downloader with SQLite pause state, non-OOM 3 MB chunked SHA-256 checksum verifier, and native `llama.rn` GBNF-constrained inference + Models management screen.
+## Architecture Summary
+
+1. **Split Chat + Grammar-Constrained Correction (`llama.rn` / `llama.cpp`):**
+   - **Roleplay Chat Call:** Streams 1–3 CEFR-matched in-character sentences using the last 8 SQLite turns without interrupting conversation flow.
+   - **Background Correction Call:** Runs asynchronously in the background with `prompts/correction.gbnf` to produce strictly valid `{"original", "corrected", "error_type"}` JSON mapped to human-reviewed English + Khmer explanations (`explanations/error_types.json`), suppressing whitespace/punctuation-only edits.
+2. **Offline Voice Mode (`whisper.rn` + `expo-av` + `expo-speech`):**
+   - **Editable Whisper Transcripts:** Offline `ggml-base.en` / `ggml-small.en` transcription always routes through an editable confirmation bar so speech-recognition slips are never counted as grammar mistakes.
+   - **Multi-Speed & Tap-a-Word TTS:** `1.0×` normal playback, `0.75×` slow playback, and **tap-any-word pronunciation replay** (`0.8×`) on every assistant turn.
+   - **Two-Strategy Memory Manager:** Switchable `sequential_unload_all` (safe on 4 GB Lite phones) vs. `resident_llm_swap_audio` (fast `<= 3.5s` turns on 6+ GB Standard phones) with automatic RAM release when backgrounded.
+
+## Completed Roadmap Phases (Weeks 1–24)
+
+- **Phase 0 — Validate (Weeks 1–3):** Khmer niche (`docs/niche.md`), 15 error categories (`explanations/error_types.json`), 510-item synthetic benchmark + W&I+LOCNESS/JFLEG/Khmer importers (`eval/`), 20 scenarios (`scenarios/scenarios.json`), Chat/Correction prompts + GBNF (`prompts/`), model license audit (`docs/model-candidates.md`), and Ollama benchmark suite (`benchmark/`).
+- **Phase 1 — Text MVP (Weeks 4–11):** Expo SDK 52 + TypeScript + SQLite v3 app (`mobile/`), 100 bundled CEFR words & 15 Khmer grammar cheat sheets (`content/`), Wi-Fi-only resumable downloader, 3 MB chunked non-OOM SHA-256 verifier, `llama.rn` GBNF engine, non-blocking background correction badges, SM-2 spaced repetition + daily offline reminders, and opt-in Share Sheet wrong-correction exports.
+- **Phase 2 — Pilot & QLoRA Pipeline (Weeks 12–14):** 7-day pilot scenario tracker, opt-in feedback analyzer (`pilot/analyze_pilot_reports.py`), and license-safe, leak-checked Unsloth 4-bit QLoRA trainer + GGUF exporter (`finetune/`).
+- **Phase 3 — Voice Mode (Weeks 15–20):** Verified Whisper Base/Small GGML manifest, editable voice transcript bar, `1.0×`/`0.75×` + tap-a-word offline TTS, and two-strategy memory & latency profiler.
+- **Phase 4 — Polish & Store Release (Weeks 21–24):** Weekly summary (streaks + Top 3 recurring errors), upfront-download-size onboarding modal, ethical Free Core 12 / Pro All 20 paywall, privacy policy (`docs/privacy-policy.md`), third-party license audit (`docs/third-party-licenses.md`), store listing & OTA model manifest (`store/`), Android 15+ 16 KB page-alignment plugin (`mobile/plugins/withAndroid16KbAlignment.js`), and 3-tier QA gate (`docs/week24-release-qa.md`).
 
 ## Repository Layout
 
 ```text
 .
-├── docs/
-│   ├── architecture.md                           # On-device tech stack, device tiers & SQLite schema
-│   ├── niche.md                                  # Target Khmer learner profile, use cases & L1 error patterns
-│   ├── model-candidates.md                       # License, GGUF Q4_K_M size & RAM-tier audit
-│   ├── phase0-benchmark-report.md                # Multi-model Ollama benchmark report & prompt v0.2 notes
-│   ├── qlora-finetune-plan.md                    # License-safe Unsloth QLoRA contingency plan
-│   ├── week1-checklist.md                        # Week 1 checklist
-│   ├── weeks1-4-checklist.md                     # Weeks 1–4 checklist
-│   ├── weeks1-8-checklist.md                     # Full Weeks 1–8 status & Weeks 9–11 roadmap
-│   └── Pocket English Tutor 24-Week Solo Plan.pdf# Full 24-week roadmap
-├── explanations/
-│   └── error_types.json                          # 15 error categories + English & draft Khmer explanations
-├── content/
-│   ├── cefr_wordlist.json                        # 100 bundled offline CEFR A1–C1 words + Khmer drafts
-│   └── grammar_cheatsheets.json                  # 15 bundled Khmer-tailored grammar guides + quick quizzes
-├── eval/
-│   ├── schema.md                                 # JSONL evaluation record specification
-│   ├── SOURCES.md                                # Public learner corpora & licensing/download guide
-│   ├── eval.jsonl                                # 510 synthetic evaluation sentences (255 error + 255 clean)
-│   ├── validate_eval.py                          # Schema, duplicate & prompt-leakage validator
-│   ├── import_corpora.py                         # Local W&I+LOCNESS (.m2), JFLEG & Khmer CSV merger
-│   └── templates/khmer_learner_collection_template.csv
-├── scenarios/
-│   └── scenarios.json                            # 20 CEFR A1–C1 roleplay scenarios
-├── prompts/
-│   ├── chat.md                                   # Roleplay partner prompt template
-│   ├── correction.md                             # Strict JSON grammar-correction prompt (v0.2)
-│   └── correction.gbnf                           # llama.cpp GBNF grammar constraining correction output
-├── benchmark/
-│   ├── README.md                                 # Local Ollama benchmarking instructions
-│   ├── run_benchmark.py                          # Concurrent Ollama benchmark script (`think: false` parity)
-│   ├── compare_models.py                         # Multi-model comparison & Markdown report generator
-│   ├── run_all_candidates.ps1                    # Sequential pull + benchmark runner for all 5 candidates
-│   └── results/                                  # Per-model JSON benchmark reports
-├── mobile/                                       # React Native (Expo SDK 52 + TypeScript + expo-sqlite + llama.rn)
-│   ├── App.tsx                                   # 5-tab offline shell + auto-restore + background RAM release
-│   ├── src/config/modelManifest.ts               # Verified Lite/Standard GGUF URLs, byte sizes & SHA-256 digests
-│   ├── src/db/                                   # SQLite v2 DDL, migrations & repository
-│   ├── src/screens/                              # Roleplays, Session Chat, Words, Grammar, Review, Models
-│   ├── src/services/                             # Context builder, RAM tier detector, Wi-Fi downloader, llama.rn engine
-│   ├── src/utils/                                # SM-2, correction guard, incremental SHA-256, AsyncMutex
-│   └── tests/                                    # 10 unit tests covering Weeks 4–8 core logic
-└── outreach/
-    ├── waitlist_form.md                          # Google Form questions for pilot tester waitlist
-    └── recruiting_post.md                        # Pilot tester recruiting post (English + Khmer note)
+├── docs/                                # Architecture, niche, benchmark report, privacy, licenses & Week 24 QA
+├── explanations/error_types.json        # 15 error categories + English & draft Khmer explanations
+├── content/                             # 100 bundled CEFR words + 15 Khmer grammar cheat sheets
+├── scenarios/scenarios.json             # 20 CEFR A1–C1 roleplay scenarios
+├── prompts/                             # chat.md, correction.md (v0.2), correction.gbnf
+├── eval/                                # 510-item eval.jsonl, validator & corpus importers
+├── benchmark/                           # Concurrent Ollama benchmark & multi-model comparison scripts
+├── pilot/analyze_pilot_reports.py       # Phase 2 opt-in pilot feedback triage tool
+├── finetune/                            # Week 14 license-safe dataset builder & Unsloth QLoRA GGUF trainer
+├── store/                               # Play Store listing copy & remote OTA model-update-manifest.json
+├── outreach/                            # Google Form waitlist blueprint & recruiting post
+└── mobile/                              # React Native (Expo SDK 52 + SQLite v3 + llama.rn + whisper.rn)
 ```
 
-## Quick Commands
+## Verification & Run Commands
 
 ```powershell
-# 1. Validate the 510-item evaluation dataset & run dry-run benchmark
+# 1. Validate eval set, Phase 2 pilot/QLoRA self-tests & dry-run benchmark
 python eval/validate_eval.py
+python pilot/analyze_pilot_reports.py --self-test
+python finetune/prepare_dataset.py --self-test
+python finetune/train_qlora_unsloth.py --dry-run
 python benchmark/run_benchmark.py --dry-run
 
-# 2. Verify & run the Mobile App (unit tests + strict TypeScript + Expo dev server)
+# 2. Run all 14 mobile unit tests, strict TypeScript check & Expo dev server
 cd mobile
 npm test
 npm run typecheck
 npx expo start
 
-# 3. Build native Android Dev Client with C++ llama.rn on-device inference
+# 3. Native Android build (C++ llama.rn + whisper.rn + 16 KB page alignment)
 cd mobile
 npm run download-llama-binaries
 npx expo run:android
@@ -83,5 +64,5 @@ npx expo run:android
 
 ## Data & Translation Policy
 
-- **No invented "real learner" data:** All AI-authored test items carry `"source": "synthetic"`. External corpora and real learner samples carry explicit provenance and license metadata.
-- **Human-reviewed Khmer text:** All Khmer explanations, grammar tips, and word glosses carry `"review_status": "needs_native_review"` until verified by a native Khmer reviewer.
+- **No invented "real learner" data:** All AI-authored test items carry `"source": "synthetic"`.
+- **Human-reviewed Khmer text:** All Khmer strings carry `"review_status": "needs_native_review"` until approved by a native Khmer reviewer prior to store submission.
