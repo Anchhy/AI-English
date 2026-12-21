@@ -1,9 +1,10 @@
 /**
- * SQLite DDL matching `docs/architecture.md` Section 6 + Weeks 6-8 Downloader state:
+ * SQLite DDL matching `docs/architecture.md` + Full 24-Week Roadmap:
  * v1: sessions, messages, mistakes, flashcards (SM-2), reports
- * v2: model_downloads (resumable GGUF pack state + SHA-256 verification), app_settings
+ * v2: model_downloads (resumable LLM & Whisper packs + SHA-256), app_settings
+ * v3: practice_days (streaks, 7-day pilot tracker & weekly summary), local_events (privacy-first local analytics)
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const CREATE_TABLES_V1_SQL = `
 PRAGMA foreign_keys = ON;
@@ -38,6 +39,7 @@ CREATE TABLE IF NOT EXISTS mistakes (
 );
 
 CREATE INDEX IF NOT EXISTS idx_mistakes_error_type ON mistakes(error_type);
+CREATE INDEX IF NOT EXISTS idx_mistakes_message_id ON mistakes(message_id);
 
 CREATE TABLE IF NOT EXISTS flashcards (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -94,4 +96,23 @@ CREATE TABLE IF NOT EXISTS app_settings (
 );
 `;
 
-export const CREATE_TABLES_SQL = `${CREATE_TABLES_V1_SQL}\n${MIGRATE_V2_SQL}`;
+export const MIGRATE_V3_SQL = `
+CREATE INDEX IF NOT EXISTS idx_mistakes_message_id ON mistakes(message_id);
+
+CREATE TABLE IF NOT EXISTS practice_days (
+  day_key TEXT PRIMARY KEY,
+  turns_count INTEGER NOT NULL DEFAULT 0,
+  reviews_count INTEGER NOT NULL DEFAULT 0,
+  voice_seconds REAL NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS local_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_name TEXT NOT NULL,
+  payload_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+`;
+
+export const CREATE_TABLES_SQL = `${CREATE_TABLES_V1_SQL}\n${MIGRATE_V2_SQL}\n${MIGRATE_V3_SQL}`;

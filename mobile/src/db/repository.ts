@@ -1,16 +1,30 @@
 import * as SQLite from 'expo-sqlite';
-import { CREATE_TABLES_V1_SQL, MIGRATE_V2_SQL, SCHEMA_VERSION } from './schema';
+import {
+  CREATE_TABLES_V1_SQL,
+  MIGRATE_V2_SQL,
+  MIGRATE_V3_SQL,
+  SCHEMA_VERSION,
+} from './schema';
+import {
+  aggregateLast7Days,
+  computeStreakDays,
+  toLocalDayKey,
+} from '../utils/analyticsAndStreaks';
 import { computeNextSm2, INITIAL_SM2_STATE, type Sm2Grade } from '../utils/sm2';
 import type {
   CefrLevel,
   CefrWordEntry,
   ErrorTypeId,
+  FlashcardDeckFilter,
   FlashcardRecord,
   MessageRecord,
   MistakeRecord,
   ModelDownloadRecord,
+  PracticeDayRow,
+  RecurringErrorSummary,
   SessionRecord,
   SessionSummaryRecord,
+  WeeklySummaryStats,
   WrongCorrectionReport,
 } from '../types/domain';
 
@@ -30,6 +44,9 @@ export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
   if (currentVersion < 2) {
     await db.execAsync(MIGRATE_V2_SQL);
   }
+  if (currentVersion < 3) {
+    await db.execAsync(MIGRATE_V3_SQL);
+  }
   if (currentVersion < SCHEMA_VERSION) {
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   } else {
@@ -38,6 +55,46 @@ export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
 
   dbInstance = db;
   return db;
+}
+
+export async function logLocalEvent(
+  eventName: string,
+  payload: Record<string, unknown> = {}
+): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync(
+    'INSERT INTO local_events (event_name, payload_json, created_at) VALUES (?, ?, ?)',
+    eventName,
+    JSON.stringify(payload),
+    new Date().toISOString()
+  );
+}
+
+export async function recordPracticeActivity(params: {
+  turnsDelta?: number;
+  reviewsDelta?: number;
+  voiceSecondsDelta?: number;
+}): Promise<void> {
+  const db = await getDatabase();
+  const dayKey = toLocalDayKey();
+  const now = new Date().toISOString();
+  const turns = params.turnsDelta ?? 0;
+  const reviews = params.reviewsDelta ?? 0;
+  const voiceSec = params.voiceSecondsDelta ?? 0;
+  await db.runAsync(
+    `INSERT INTO practice_days (day_key, turns_count, reviews_count, voice_seconds, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(day_key) DO UPDATE SET
+       turns_count = practice_days.turns_count + excluded.turns_count,
+       reviews_count = practice_days.reviews_count + excluded.reviews_count,
+       voice_seconds = practice_days.voice_seconds + excluded.voice_seconds,
+       updated_at = excluded.updated_at`,
+    dayKey,
+    turns,
+    reviews,
+    voiceSec,
+    now
+  );
 }
 
 export async function createSession(
@@ -122,6 +179,9 @@ export async function appendMessage(
     text,
     now
   );
+  if (role === 'user') {
+    await recordPracticeActivity({ turnsDelta: 1 });
+  }
   return {
     id: Number(res.lastInsertRowId),
     session_id: sessionId,
@@ -137,6 +197,26 @@ export async function listSessionMessages(sessionId: number): Promise<MessageRec
     'SELECT * FROM messages WHERE session_id = ? ORDER BY id ASC',
     sessionId
   );
+}
+
+export async function listSessionMistakesByMessage(
+  sessionId: number
+): Promise<Record<number, MistakeRecord>> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<MistakeRecord>(
+    `SELECT mk.*
+     FROM mistakes mk
+     INNER JOIN messages msg ON msg.id = mk.message_id
+     WHERE msg.session_id = ?`,
+    sessionId
+  );
+  const map: Record<number, MistakeRecord> = {};
+  for (const r of rows) {
+    if (r.message_id !== null) {
+      map[r.message_id] = r;
+    }
+  }
+  return map;
 }
 
 export async function recordMistakeAndFlashcard(params: {
@@ -159,13 +239,20 @@ export async function recordMistakeAndFlashcard(params: {
   if (existing) {
     const newCount = existing.count + 1;
     await db.runAsync(
-      'UPDATE mistakes SET count = ?, corrected = ?, updated_at = ? WHERE id = ?',
+      'UPDATE mistakes SET count = ?, message_id = COALESCE(?, message_id), corrected = ?, updated_at = ? WHERE id = ?',
       newCount,
+      params.messageId,
       params.corrected,
       now,
       existing.id
     );
-    mistake = { ...existing, count: newCount, corrected: params.corrected, updated_at: now };
+    mistake = {
+      ...existing,
+      message_id: params.messageId ?? existing.message_id,
+      count: newCount,
+      corrected: params.corrected,
+      updated_at: now,
+    };
   } else {
     const res = await db.runAsync(
       `INSERT INTO mistakes (message_id, error_type, original, corrected, count, created_at, updated_at)
@@ -230,13 +317,44 @@ export async function saveWordToFlashcards(word: CefrWordEntry): Promise<boolean
   return res.changes > 0;
 }
 
-export async function listDueFlashcards(): Promise<FlashcardRecord[]> {
+export async function listDueFlashcards(
+  deckFilter: FlashcardDeckFilter = 'all'
+): Promise<FlashcardRecord[]> {
   const db = await getDatabase();
   const now = new Date().toISOString();
+  if (deckFilter === 'all') {
+    return db.getAllAsync<FlashcardRecord>(
+      'SELECT * FROM flashcards WHERE next_review_at <= ? ORDER BY next_review_at ASC LIMIT 50',
+      now
+    );
+  }
   return db.getAllAsync<FlashcardRecord>(
-    'SELECT * FROM flashcards WHERE next_review_at <= ? ORDER BY next_review_at ASC LIMIT 50',
+    'SELECT * FROM flashcards WHERE source_type = ? AND next_review_at <= ? ORDER BY next_review_at ASC LIMIT 50',
+    deckFilter,
     now
   );
+}
+
+export async function getFlashcardMasteryCounts(): Promise<{
+  newCards: number;
+  learningCards: number;
+  matureCards: number;
+}> {
+  const db = await getDatabase();
+  const n = await db.getFirstAsync<{ c: number }>(
+    'SELECT COUNT(*) as c FROM flashcards WHERE repetitions = 0'
+  );
+  const l = await db.getFirstAsync<{ c: number }>(
+    'SELECT COUNT(*) as c FROM flashcards WHERE repetitions > 0 AND interval_days < 21'
+  );
+  const m = await db.getFirstAsync<{ c: number }>(
+    'SELECT COUNT(*) as c FROM flashcards WHERE interval_days >= 21'
+  );
+  return {
+    newCards: n?.c ?? 0,
+    learningCards: l?.c ?? 0,
+    matureCards: m?.c ?? 0,
+  };
 }
 
 export async function reviewFlashcard(card: FlashcardRecord, grade: Sm2Grade): Promise<void> {
@@ -259,6 +377,7 @@ export async function reviewFlashcard(card: FlashcardRecord, grade: Sm2Grade): P
     next.nextReviewAt,
     card.id
   );
+  await recordPracticeActivity({ reviewsDelta: 1 });
 }
 
 export async function listTopMistakes(limit: number = 10): Promise<MistakeRecord[]> {
@@ -267,6 +386,40 @@ export async function listTopMistakes(limit: number = 10): Promise<MistakeRecord
     'SELECT * FROM mistakes ORDER BY count DESC, updated_at DESC LIMIT ?',
     limit
   );
+}
+
+export async function getWeeklySummaryStats(): Promise<WeeklySummaryStats> {
+  const db = await getDatabase();
+  const dayRows = await db.getAllAsync<PracticeDayRow>(
+    'SELECT * FROM practice_days ORDER BY day_key DESC LIMIT 60'
+  );
+  const activeDayKeys = dayRows
+    .filter((r) => r.turns_count > 0 || r.reviews_count > 0 || r.voice_seconds > 0)
+    .map((r) => r.day_key);
+
+  const currentStreakDays = computeStreakDays(activeDayKeys);
+  const last7 = aggregateLast7Days(dayRows);
+
+  const distinctScenariosRow = await db.getFirstAsync<{ c: number }>(
+    `SELECT COUNT(DISTINCT s.scenario_id) AS c
+     FROM sessions s
+     INNER JOIN messages m ON m.session_id = s.id AND m.role = 'user'`
+  );
+
+  const top3RecurringErrors = await db.getAllAsync<RecurringErrorSummary>(
+    `SELECT error_type, SUM(count) AS total_count
+     FROM mistakes
+     GROUP BY error_type
+     ORDER BY total_count DESC
+     LIMIT 3`
+  );
+
+  return {
+    currentStreakDays,
+    ...last7,
+    distinctScenariosCompleted: distinctScenariosRow?.c ?? 0,
+    top3RecurringErrors,
+  };
 }
 
 export async function submitWrongCorrectionReport(params: {
@@ -325,9 +478,14 @@ export async function buildOptInReportExportPayload(): Promise<WrongCorrectionRe
   );
 }
 
-// ============================================================================
-// Weeks 6-8: Model Downloads & App Settings Persistence
-// ============================================================================
+export async function markReportsAsExported(ids: number[]): Promise<void> {
+  if (ids.length === 0) {
+    return;
+  }
+  const db = await getDatabase();
+  const placeholders = ids.map(() => '?').join(',');
+  await db.runAsync(`UPDATE reports SET exported = 1 WHERE id IN (${placeholders})`, ...ids);
+}
 
 export async function getModelDownloadRecord(
   packId: string

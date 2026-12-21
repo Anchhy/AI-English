@@ -110,6 +110,8 @@ export interface MistakeRecord {
   updated_at: string;
 }
 
+export type FlashcardDeckFilter = 'all' | 'mistake' | 'word';
+
 export interface FlashcardRecord {
   id: number;
   source_type: 'mistake' | 'word';
@@ -138,6 +140,8 @@ export interface WrongCorrectionReport {
 
 export type DevicePackTier = 'lite' | 'standard';
 
+export type ModelArtifactKind = 'llm' | 'stt' | 'diagnostic';
+
 export type ModelDownloadStatus =
   | 'not_downloaded'
   | 'downloading'
@@ -149,6 +153,7 @@ export type ModelDownloadStatus =
 
 export interface ModelPackSpec {
   id: string;
+  kind: ModelArtifactKind;
   tier: DevicePackTier;
   displayName: string;
   modelFamily: string;
@@ -191,3 +196,47 @@ export interface InferenceMetrics {
   lastCorrectionLatencyMs: number | null;
   lastTokensPerSec: number | null;
 }
+
+/**
+ * Phase 3 (Weeks 19-20): Two switchable voice memory management designs:
+ * - 'resident_llm_swap_audio': Keep LLM loaded while loading/unloading STT & TTS (Standard 6+ GB phones)
+ * - 'sequential_unload_all': Unload LLM during Whisper STT and reload for chat/correction (Lite 4 GB phones)
+ */
+export type VoiceMemoryStrategy =
+  | 'resident_llm_swap_audio'
+  | 'sequential_unload_all';
+
+export interface VoiceTurnTimings {
+  strategy: VoiceMemoryStrategy;
+  sttMs: number;
+  llmReplyMs: number;
+  ttsStartMs: number;
+  totalTurnMs: number;
+  targetMs: number;
+  metTarget: boolean;
+}
+
+export interface PracticeDayRow {
+  day_key: string;
+  turns_count: number;
+  reviews_count: number;
+  voice_seconds: number;
+  updated_at: string;
+}
+
+export interface RecurringErrorSummary {
+  error_type: ErrorTypeId;
+  total_count: number;
+}
+
+export interface WeeklySummaryStats {
+  currentStreakDays: number;
+  activeDaysLast7: number;
+  turnsLast7Days: number;
+  reviewsLast7Days: number;
+  voiceMinutesLast7Days: number;
+  distinctScenariosCompleted: number;
+  top3RecurringErrors: RecurringErrorSummary[];
+}
+
+export type EntitlementPlan = 'free' | 'pro_lifetime' | 'pro_monthly';
