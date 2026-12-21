@@ -1,14 +1,19 @@
-import type { DevicePackTier, ModelPackSpec } from '../types/domain.ts';
+import type {
+  DevicePackTier,
+  ModelArtifactKind,
+  ModelPackSpec,
+} from '../types/domain.ts';
 
 /**
- * Verified Apache-2.0 GGUF model packs with exact byte sizes and cryptographic
- * SHA-256 digests fetched from Hugging Face LFS metadata.
+ * Verified GGUF (LLM) and GGML (Whisper STT) model packs with exact byte sizes
+ * and cryptographic SHA-256 digests fetched from Hugging Face LFS metadata.
  */
 export const MODEL_PACKS: ModelPackSpec[] = [
   {
     id: 'lite-qwen3-1.7b-q4km',
+    kind: 'llm',
     tier: 'lite',
-    displayName: 'Lite Pack — Qwen3 1.7B (Q4_K_M)',
+    displayName: 'Lite LLM — Qwen3 1.7B (Q4_K_M)',
     modelFamily: 'Qwen3-1.7B',
     quantization: 'Q4_K_M',
     filename: 'Qwen3-1.7B-Q4_K_M.gguf',
@@ -23,8 +28,9 @@ export const MODEL_PACKS: ModelPackSpec[] = [
   },
   {
     id: 'standard-qwen3-4b-q4km',
+    kind: 'llm',
     tier: 'standard',
-    displayName: 'Standard Pack — Qwen3 4B (Q4_K_M)',
+    displayName: 'Standard LLM — Qwen3 4B (Q4_K_M)',
     modelFamily: 'Qwen3-4B',
     quantization: 'Q4_K_M',
     filename: 'Qwen3-4B-Q4_K_M.gguf',
@@ -38,7 +44,42 @@ export const MODEL_PACKS: ModelPackSpec[] = [
     license: 'Apache-2.0',
   },
   {
+    id: 'stt-whisper-base-en-q5_1',
+    kind: 'stt',
+    tier: 'lite',
+    displayName: 'Lite Voice STT — Whisper Base.en (Q5_1)',
+    modelFamily: 'Whisper-Base.en',
+    quantization: 'Q5_1',
+    filename: 'ggml-base.en-q5_1.bin',
+    downloadUrl:
+      'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en-q5_1.bin',
+    expectedBytes: 59721011,
+    expectedSha256:
+      '4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f',
+    minRamGb: 3.5,
+    recommendedCtx: 0,
+    license: 'MIT',
+  },
+  {
+    id: 'stt-whisper-small-en-q5_1',
+    kind: 'stt',
+    tier: 'standard',
+    displayName: 'Standard Voice STT — Whisper Small.en (Q5_1)',
+    modelFamily: 'Whisper-Small.en',
+    quantization: 'Q5_1',
+    filename: 'ggml-small.en-q5_1.bin',
+    downloadUrl:
+      'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en-q5_1.bin',
+    expectedBytes: 190098681,
+    expectedSha256:
+      'bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30',
+    minRamGb: 5.5,
+    recommendedCtx: 0,
+    license: 'MIT',
+  },
+  {
     id: 'probe-hf-integrity',
+    kind: 'diagnostic',
     tier: 'lite',
     displayName: 'Diagnostic Self-Test Probe (7.5 KB)',
     modelFamily: 'Integrity-Check',
@@ -56,16 +97,23 @@ export const MODEL_PACKS: ModelPackSpec[] = [
   },
 ];
 
-export function getProductionModelPacks(): ModelPackSpec[] {
-  return MODEL_PACKS.filter((p) => !p.isDiagnosticProbe);
+export function getProductionModelPacks(kind?: ModelArtifactKind): ModelPackSpec[] {
+  return MODEL_PACKS.filter(
+    (p) => !p.isDiagnosticProbe && (kind === undefined || p.kind === kind)
+  );
 }
 
 export function getModelPackById(id: string): ModelPackSpec | undefined {
   return MODEL_PACKS.find((p) => p.id === id);
 }
 
-export function getDefaultPackForTier(tier: DevicePackTier): ModelPackSpec {
-  const found = MODEL_PACKS.find((p) => p.tier === tier && !p.isDiagnosticProbe);
+export function getDefaultPackForTier(
+  tier: DevicePackTier,
+  kind: 'llm' | 'stt' = 'llm'
+): ModelPackSpec {
+  const found = MODEL_PACKS.find(
+    (p) => p.tier === tier && p.kind === kind && !p.isDiagnosticProbe
+  );
   return found ?? MODEL_PACKS[0];
 }
 
