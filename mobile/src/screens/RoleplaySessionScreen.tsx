@@ -12,6 +12,7 @@ import {
 import {
   appendMessage,
   createSession,
+  endSession,
   listSessionMessages,
   recordMistakeAndFlashcard,
   submitWrongCorrectionReport,
@@ -30,12 +31,14 @@ interface ActiveCardFeedback {
 
 interface Props {
   scenario: Scenario;
+  resumeSessionId?: number;
   onExit: () => void;
 }
 
-export function RoleplaySessionScreen({ scenario, onExit }: Props) {
-  const [sessionId, setSessionId] = useState<number | null>(null);
+export function RoleplaySessionScreen({ scenario, resumeSessionId, onExit }: Props) {
+  const [sessionId, setSessionId] = useState<number | null>(resumeSessionId ?? null);
   const [messages, setMessages] = useState<MessageRecord[]>([]);
+  const [streamingReply, setStreamingReply] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [showPhrases, setShowPhrases] = useState(true);
   const [latestFeedback, setLatestFeedback] = useState<ActiveCardFeedback | null>(null);
@@ -44,6 +47,14 @@ export function RoleplaySessionScreen({ scenario, onExit }: Props) {
   useEffect(() => {
     let mounted = true;
     (async () => {
+      if (resumeSessionId) {
+        const existingMsgs = await listSessionMessages(resumeSessionId);
+        if (mounted) {
+          setSessionId(resumeSessionId);
+          setMessages(existingMsgs);
+        }
+        return;
+      }
       const { session, openingMessage } = await createSession(
         scenario.id,
         scenario.level,
@@ -57,7 +68,14 @@ export function RoleplaySessionScreen({ scenario, onExit }: Props) {
     return () => {
       mounted = false;
     };
-  }, [scenario]);
+  }, [scenario, resumeSessionId]);
+
+  async function handleBack() {
+    if (sessionId !== null) {
+      await endSession(sessionId);
+    }
+    onExit();
+  }
 
   async function handleSend() {
     const text = draft.trim();
@@ -71,12 +89,18 @@ export function RoleplaySessionScreen({ scenario, onExit }: Props) {
       const updatedHistory = [...messages, userMsg];
       setMessages(updatedHistory);
 
-      // 1) Roleplay partner reply
-      const replyText = await inferenceEngine.generateRoleplayReply(scenario, updatedHistory);
+      // 1) Streamed roleplay partner call first (priority user latency)
+      setStreamingReply('...');
+      const replyText = await inferenceEngine.generateRoleplayReply(
+        scenario,
+        updatedHistory,
+        (partial) => setStreamingReply(partial)
+      );
+      setStreamingReply(null);
       await appendMessage(sessionId, 'assistant', replyText);
       setMessages(await listSessionMessages(sessionId));
 
-      // 2) Separate grammar correction check + whitespace/punctuation guard
+      // 2) Separate GBNF-constrained correction call + whitespace/punctuation guard
       const rawCorr = await inferenceEngine.checkSentenceGrammar(text);
       const filtered = filterCorrectionResult(text, rawCorr);
       if (filtered.shouldShow && filtered.errorType) {
@@ -96,6 +120,10 @@ export function RoleplaySessionScreen({ scenario, onExit }: Props) {
           corrected: filtered.corrected,
         });
       }
+    } catch (err) {
+      setStreamingReply(null);
+      const msg = err instanceof Error ? err.message : String(err);
+      Alert.alert('Inference Error', msg);
     } finally {
       setBusy(false);
     }
@@ -122,11 +150,25 @@ export function RoleplaySessionScreen({ scenario, onExit }: Props) {
   const activeExplanation = latestFeedback
     ? getErrorExplanation(latestFeedback.errorType)
     : undefined;
+  const metrics = inferenceEngine.getMetrics();
+  const displayMessages: MessageRecord[] =
+    streamingReply !== null
+      ? [
+          ...messages,
+          {
+            id: -1,
+            session_id: sessionId ?? 0,
+            role: 'assistant',
+            text: streamingReply,
+            created_at: '',
+          },
+        ]
+      : messages;
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Pressable onPress={onExit} style={styles.backBtn}>
+        <Pressable onPress={handleBack} style={styles.backBtn}>
           <Text style={styles.backBtnText}>← Back</Text>
         </Pressable>
         <View style={styles.headerTitles}>
@@ -134,7 +176,8 @@ export function RoleplaySessionScreen({ scenario, onExit }: Props) {
             {scenario.title} ({scenario.level})
           </Text>
           <Text style={styles.subtitle} numberOfLines={1}>
-            Goal: {scenario.learner_goal}
+            Engine: {metrics.backend}
+            {metrics.lastChatLatencyMs ? ` • ${metrics.lastChatLatencyMs} ms` : ''}
           </Text>
         </View>
         <Pressable onPress={() => setShowPhrases((v) => !v)} style={styles.phraseToggle}>
@@ -159,7 +202,7 @@ export function RoleplaySessionScreen({ scenario, onExit }: Props) {
       )}
 
       <FlatList
-        data={messages}
+        data={displayMessages}
         keyExtractor={(m) => String(m.id)}
         contentContainerStyle={styles.chatList}
         renderItem={({ item }) => {
@@ -207,7 +250,7 @@ export function RoleplaySessionScreen({ scenario, onExit }: Props) {
           style={styles.input}
           value={draft}
           onChangeText={setDraft}
-          placeholder="Type your reply (try 'Please open the light' to preview correction)..."
+          placeholder="Type your reply in English..."
           multiline
         />
         <Pressable style={styles.sendBtn} onPress={handleSend} disabled={busy}>
@@ -232,7 +275,7 @@ const styles = StyleSheet.create({
   backBtnText: { color: '#1D4ED8', fontWeight: '700', fontSize: 14 },
   headerTitles: { flex: 1 },
   title: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
-  subtitle: { fontSize: 12, color: '#475569' },
+  subtitle: { fontSize: 11, color: '#0369A1', fontWeight: '600' },
   phraseToggle: {
     backgroundColor: '#EFF6FF',
     paddingHorizontal: 10,

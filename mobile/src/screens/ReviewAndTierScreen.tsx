@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -7,16 +8,21 @@ import {
   View,
 } from 'react-native';
 import {
+  buildOptInReportExportPayload,
   getLocalStats,
   listDueFlashcards,
   listTopMistakes,
   reviewFlashcard,
 } from '../db/repository';
-import { recommendPackForRamGb } from '../services/inferenceAdapter';
+import { detectDeviceCapabilities } from '../services/deviceTier';
 import type { FlashcardRecord, MistakeRecord } from '../types/domain';
 import type { Sm2Grade } from '../utils/sm2';
 
-export function ReviewAndTierScreen() {
+interface Props {
+  onOpenModelsTab?: () => void;
+}
+
+export function ReviewAndTierScreen({ onOpenModelsTab }: Props) {
   const [dueCards, setDueCards] = useState<FlashcardRecord[]>([]);
   const [revealed, setRevealed] = useState(false);
   const [topMistakes, setTopMistakes] = useState<MistakeRecord[]>([]);
@@ -27,7 +33,8 @@ export function ReviewAndTierScreen() {
     dueFlashcards: 0,
     pendingReports: 0,
   });
-  const [simulatedRamGb, setSimulatedRamGb] = useState<4 | 6>(4);
+
+  const deviceProfile = detectDeviceCapabilities();
 
   const reload = useCallback(async () => {
     const [due, mistakes, s] = await Promise.all([
@@ -46,7 +53,6 @@ export function ReviewAndTierScreen() {
   }, [reload]);
 
   const currentCard = dueCards[0];
-  const recommendedPack = recommendPackForRamGb(simulatedRamGb);
 
   async function handleGrade(grade: Sm2Grade) {
     if (!currentCard) {
@@ -54,6 +60,16 @@ export function ReviewAndTierScreen() {
     }
     await reviewFlashcard(currentCard, grade);
     await reload();
+  }
+
+  async function handlePreviewOptInExport() {
+    const payload = await buildOptInReportExportPayload();
+    Alert.alert(
+      'Opt-In Report Payload (Local Preview)',
+      payload.length === 0
+        ? 'No flagged correction reports queued.'
+        : JSON.stringify(payload.slice(0, 3), null, 2)
+    );
   }
 
   return (
@@ -116,7 +132,7 @@ export function ReviewAndTierScreen() {
           </View>
         ) : (
           <Text style={styles.emptyText}>
-            No flashcards due right now. Save words from the Word List tab or practice a Roleplay!
+            No flashcards due right now. Save words from the Words tab or practice a Roleplay!
           </Text>
         )}
       </View>
@@ -140,40 +156,30 @@ export function ReviewAndTierScreen() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Offline Model Pack Tier (Weeks 6–8 Preview)</Text>
-        <View style={styles.tierToggleRow}>
-          {([4, 6] as const).map((ram) => (
-            <Pressable
-              key={ram}
-              onPress={() => setSimulatedRamGb(ram)}
-              style={[
-                styles.ramPill,
-                simulatedRamGb === ram && styles.ramPillActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.ramPillText,
-                  simulatedRamGb === ram && styles.ramPillTextActive,
-                ]}
-              >
-                Simulate {ram} GB Phone
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <Text style={styles.sectionTitle}>Detected Hardware & Offline Privacy</Text>
         <Text style={styles.packText}>
-          Recommended Tier: <Text style={styles.bold}>{recommendedPack.tier.toUpperCase()}</Text>
+          Device: {deviceProfile.deviceName} ({deviceProfile.detectedRamGb} GB RAM →{' '}
+          <Text style={styles.bold}>{deviceProfile.recommendedTier.toUpperCase()} Pack</Text>)
         </Text>
-        <Text style={styles.packText}>Model: {recommendedPack.modelName}</Text>
         <Text style={styles.packText}>
-          One-time Wi-Fi Download: ~{recommendedPack.estimatedDownloadGb} GB
+          Suggested GGUF: {deviceProfile.recommendedPack.displayName}
         </Text>
-        <Text style={styles.packText}>Voice Plan: {recommendedPack.voiceSupportSummary}</Text>
         <Text style={styles.privacyNote}>
-          Privacy: All chats, flashcards, and {stats.pendingReports} pending correction report(s)
-          stay strictly on-device in SQLite.
+          All chats, flashcards, and {stats.pendingReports} pending correction report(s) stay
+          strictly on-device in SQLite.
         </Text>
+        <View style={styles.actionRow}>
+          {onOpenModelsTab && (
+            <Pressable style={styles.revealBtn} onPress={onOpenModelsTab}>
+              <Text style={styles.revealBtnText}>Manage Offline Models</Text>
+            </Pressable>
+          )}
+          <Pressable style={styles.secondaryBtn} onPress={handlePreviewOptInExport}>
+            <Text style={styles.secondaryBtnText}>
+              Preview Opt-In Report JSON ({stats.pendingReports})
+            </Text>
+          </Pressable>
+        </View>
       </View>
     </ScrollView>
   );
@@ -217,9 +223,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#1D4ED8',
     borderRadius: 8,
     paddingVertical: 10,
+    paddingHorizontal: 14,
     alignItems: 'center',
   },
-  revealBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+  revealBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+  secondaryBtn: {
+    backgroundColor: '#EFF6FF',
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+  },
+  secondaryBtnText: { color: '#1D4ED8', fontWeight: '700', fontSize: 13 },
+  actionRow: { gap: 8, marginTop: 10 },
   gradeRow: { flexDirection: 'row', gap: 8 },
   gradeBtn: { flex: 1, paddingVertical: 9, borderRadius: 8, alignItems: 'center' },
   gradeAgain: { backgroundColor: '#DC2626' },
@@ -234,18 +250,7 @@ const styles = StyleSheet.create({
   },
   mistakeType: { fontSize: 12, fontWeight: '700', color: '#B45309' },
   mistakeFix: { fontSize: 13, color: '#1E293B', marginTop: 2 },
-  tierToggleRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  ramPill: {
-    flex: 1,
-    paddingVertical: 7,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-  },
-  ramPillActive: { backgroundColor: '#1D4ED8' },
-  ramPillText: { fontSize: 12, fontWeight: '600', color: '#334155' },
-  ramPillTextActive: { color: '#FFFFFF' },
   packText: { fontSize: 13, color: '#1E293B', marginBottom: 3 },
   bold: { fontWeight: '700', color: '#1D4ED8' },
-  privacyNote: { fontSize: 12, color: '#475569', marginTop: 8, fontStyle: 'italic' },
+  privacyNote: { fontSize: 12, color: '#475569', marginTop: 6, fontStyle: 'italic' },
 });

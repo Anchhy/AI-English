@@ -9,36 +9,80 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { getDatabase } from './src/db/repository';
-import { inferenceEngine } from './src/services/inferenceAdapter';
+import { getModelPackById } from './src/config/modelManifest';
+import {
+  getAppSetting,
+  getDatabase,
+  getModelDownloadRecord,
+} from './src/db/repository';
+import {
+  inferenceEngine,
+  isNativeLlamaRnAvailable,
+} from './src/services/inferenceAdapter';
 import { ScenariosScreen } from './src/screens/ScenariosScreen';
 import { RoleplaySessionScreen } from './src/screens/RoleplaySessionScreen';
 import { WordListScreen } from './src/screens/WordListScreen';
 import { GrammarCheatSheetsScreen } from './src/screens/GrammarCheatSheetsScreen';
 import { ReviewAndTierScreen } from './src/screens/ReviewAndTierScreen';
+import { ModelsScreen } from './src/screens/ModelsScreen';
 import type { Scenario } from './src/types/domain';
 
-type TabKey = 'scenarios' | 'words' | 'grammar' | 'review';
+type TabKey = 'scenarios' | 'words' | 'grammar' | 'review' | 'models';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'scenarios', label: 'Roleplays' },
   { key: 'words', label: 'Words' },
   { key: 'grammar', label: 'Grammar' },
   { key: 'review', label: 'Review' },
+  { key: 'models', label: 'Models' },
 ];
 
 export default function App() {
   const [dbReady, setDbReady] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>('scenarios');
-  const [activeScenario, setActiveScenario] = useState<Scenario | null>(null);
+  const [activeSessionState, setActiveSessionState] = useState<{
+    scenario: Scenario;
+    resumeSessionId?: number;
+  } | null>(null);
 
   useEffect(() => {
     let mounted = true;
-    getDatabase().then(() => {
+    (async () => {
+      await getDatabase();
+
+      // Restore persisted LAN Ollama dev bridge or verified on-device GGUF pack
+      const [lanOn, lanUrl, lanModel, savedPackId] = await Promise.all([
+        getAppSetting('lan_ollama_enabled'),
+        getAppSetting('lan_ollama_url'),
+        getAppSetting('lan_ollama_model'),
+        getAppSetting('active_pack_id'),
+      ]);
+
+      if (lanOn === 'true' && lanUrl) {
+        inferenceEngine.configureLanBridge({
+          enabled: true,
+          hostUrl: lanUrl,
+          modelTag: lanModel ?? 'qwen3:1.7b',
+        });
+      }
+
+      if (savedPackId && isNativeLlamaRnAvailable()) {
+        const pack = getModelPackById(savedPackId);
+        const rec = await getModelDownloadRecord(savedPackId);
+        if (pack && rec?.status === 'ready' && rec.local_uri) {
+          try {
+            await inferenceEngine.loadVerifiedModel(pack, rec.local_uri);
+          } catch {
+            // Leave unloaded if previous model file was moved or low memory
+          }
+        }
+      }
+
       if (mounted) {
         setDbReady(true);
       }
-    });
+    })();
+
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'background') {
         inferenceEngine.releaseMemoryOnBackground();
@@ -54,7 +98,7 @@ export default function App() {
     return (
       <SafeAreaView style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#1D4ED8" />
-        <Text style={styles.loadingText}>Initializing offline SQLite database...</Text>
+        <Text style={styles.loadingText}>Initializing offline SQLite v2 database...</Text>
       </SafeAreaView>
     );
   }
@@ -62,10 +106,11 @@ export default function App() {
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar style="dark" />
-      {activeScenario ? (
+      {activeSessionState ? (
         <RoleplaySessionScreen
-          scenario={activeScenario}
-          onExit={() => setActiveScenario(null)}
+          scenario={activeSessionState.scenario}
+          resumeSessionId={activeSessionState.resumeSessionId}
+          onExit={() => setActiveSessionState(null)}
         />
       ) : (
         <>
@@ -76,11 +121,18 @@ export default function App() {
 
           <View style={styles.body}>
             {activeTab === 'scenarios' && (
-              <ScenariosScreen onSelectScenario={setActiveScenario} />
+              <ScenariosScreen
+                onSelectScenario={(scenario, resumeSessionId) =>
+                  setActiveSessionState({ scenario, resumeSessionId })
+                }
+              />
             )}
             {activeTab === 'words' && <WordListScreen />}
             {activeTab === 'grammar' && <GrammarCheatSheetsScreen />}
-            {activeTab === 'review' && <ReviewAndTierScreen />}
+            {activeTab === 'review' && (
+              <ReviewAndTierScreen onOpenModelsTab={() => setActiveTab('models')} />
+            )}
+            {activeTab === 'models' && <ModelsScreen />}
           </View>
 
           <View style={styles.tabBar}>
@@ -138,6 +190,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   tabItem: { flex: 1, alignItems: 'center', paddingVertical: 4 },
-  tabLabel: { fontSize: 13, fontWeight: '600', color: '#64748B' },
+  tabLabel: { fontSize: 12, fontWeight: '600', color: '#64748B' },
   tabLabelActive: { color: '#1D4ED8', fontWeight: '800' },
 });

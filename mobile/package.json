@@ -1,20 +1,28 @@
 {
   "name": "pocket-english-tutor-mobile",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "main": "index.ts",
   "scripts": {
     "sync-content": "node scripts/sync-bundled-content.mjs",
     "start": "npm run sync-content && expo start",
-    "android": "npm run sync-content && expo start --android",
-    "ios": "npm run sync-content && expo start --ios",
+    "dev-client": "npm run sync-content && expo start --dev-client",
+    "android": "npm run sync-content && expo run:android",
+    "ios": "npm run sync-content && expo run:ios",
+    "download-llama-binaries": "node ./node_modules/llama.rn/install/download-native-artifacts.js",
     "typecheck": "npm run sync-content && tsc --noEmit",
     "test": "npm run sync-content && node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {
     "expo": "~52.0.0",
-    "expo-sqlite": "~15.1.0",
-    "expo-status-bar": "~2.0.0",
+    "expo-build-properties": "~0.13.3",
+    "expo-dev-client": "~5.0.20",
+    "expo-device": "~7.0.3",
+    "expo-file-system": "~18.0.12",
+    "expo-network": "~7.0.5",
+    "expo-sqlite": "~15.1.4",
+    "expo-status-bar": "~2.0.1",
+    "llama.rn": "^0.13.0",
     "react": "18.3.1",
     "react-native": "0.76.7"
   },

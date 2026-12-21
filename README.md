@@ -3,12 +3,13 @@
 **Pocket English Tutor** is an offline, on-device AI English tutor app built for **native Khmer (ភាសាខ្មែរ) speakers** (CEFR A1–C1) learning everyday, academic, and workplace English.
 
 Everything runs locally on the learner's phone after a one-time model download—no user accounts, no cloud inference bills, and full privacy. Roleplay conversation and grammar correction run as **two separate LLM calls**:
-1. **Chat call** (`llama.cpp`): stays in character at the learner's CEFR level without interrupting flow.
-2. **Correction call** (`llama.cpp` + GBNF grammar): outputs strictly constrained JSON (`{original, corrected, error_type}`) mapped to a human-reviewed English + Khmer explanation table.
+1. **Chat call** (`llama.cpp` / `llama.rn`): streams short, CEFR-matched in-character replies without interrupting flow.
+2. **Correction call** (`llama.cpp` / `llama.rn` + GBNF grammar): outputs strictly constrained JSON (`{original, corrected, error_type}`) mapped to a human-reviewed English + Khmer explanation table.
 
-> **Current status:** Completed through **Week 4** (Phase 0 Validation + Phase 1 App Shell & SQLite Database).
-> - **Weeks 1–3 (Phase 0):** Khmer learner niche, 15-category error taxonomy, 510-sentence synthetic benchmark + local corpus importers, 20 CEFR A1–C1 scenarios, Chat/Correction prompts + GBNF grammar, candidate model license/footprint audit, QLoRA contingency plan, and local Ollama benchmark & multi-model comparison suite.
-> - **Week 4 (Phase 1 Text MVP Start):** Bundled 100-word CEFR A1–C1 vocabulary list, 15 Khmer-tailored grammar cheat sheets, and React Native (Expo + TypeScript + `expo-sqlite`) offline app shell with SM-2 flashcard scheduling and local wrong-correction reporting.
+> **Current status:** Completed through **Week 8** (Phase 0 Validation + Phase 1 App Shell, SQLite v2, Resumable Wi-Fi Downloader, Chunked SHA-256 Verifier & `llama.rn` On-Device Inference).
+> - **Weeks 1–3 (Phase 0):** Khmer learner niche, 15-category error taxonomy, 510-sentence synthetic benchmark + local corpus importers, 20 CEFR A1–C1 scenarios, Chat/Correction prompts + GBNF grammar, candidate model license/footprint audit, QLoRA contingency plan, and local Ollama benchmark & comparison suite.
+> - **Weeks 4–5 (App Shell & SQLite v2):** Bundled 100-word CEFR A1–C1 dictionary, 15 Khmer-tailored grammar cheat sheets with quizzes, Core 12 MVP vs. All 20 scenario browser, session history & resumption, sliding-window SQLite context builder (last 8 messages), and SM-2 flashcard scheduling.
+> - **Weeks 6–8 (Downloader & `llama.rn` Inference):** Physical RAM detection (`Lite` ~4 GB vs. `Standard` 6+ GB), verified Hugging Face GGUF manifest with real SHA-256 digests, Wi-Fi-only resumable downloader with SQLite pause state, non-OOM 3 MB chunked SHA-256 checksum verifier, and native `llama.rn` GBNF-constrained inference + Models management screen.
 
 ## Repository Layout
 
@@ -17,11 +18,12 @@ Everything runs locally on the learner's phone after a one-time model download�
 ├── docs/
 │   ├── architecture.md                           # On-device tech stack, device tiers & SQLite schema
 │   ├── niche.md                                  # Target Khmer learner profile, use cases & L1 error patterns
-│   ├── model-candidates.md                       # Week 3 license, GGUF Q4_K_M size & RAM-tier audit
-│   ├── phase0-benchmark-report.md                # Multi-model Ollama benchmark report & gate status
+│   ├── model-candidates.md                       # License, GGUF Q4_K_M size & RAM-tier audit
+│   ├── phase0-benchmark-report.md                # Multi-model Ollama benchmark report & prompt v0.2 notes
 │   ├── qlora-finetune-plan.md                    # License-safe Unsloth QLoRA contingency plan
 │   ├── week1-checklist.md                        # Week 1 checklist
-│   ├── weeks1-4-checklist.md                     # Full Weeks 1–4 status & manual Week 5+ checklist
+│   ├── weeks1-4-checklist.md                     # Weeks 1–4 checklist
+│   ├── weeks1-8-checklist.md                     # Full Weeks 1–8 status & Weeks 9–11 roadmap
 │   └── Pocket English Tutor 24-Week Solo Plan.pdf# Full 24-week roadmap
 ├── explanations/
 │   └── error_types.json                          # 15 error categories + English & draft Khmer explanations
@@ -39,7 +41,7 @@ Everything runs locally on the learner's phone after a one-time model download�
 │   └── scenarios.json                            # 20 CEFR A1–C1 roleplay scenarios
 ├── prompts/
 │   ├── chat.md                                   # Roleplay partner prompt template
-│   ├── correction.md                             # Strict JSON grammar-correction prompt (with 6 few-shots)
+│   ├── correction.md                             # Strict JSON grammar-correction prompt (v0.2)
 │   └── correction.gbnf                           # llama.cpp GBNF grammar constraining correction output
 ├── benchmark/
 │   ├── README.md                                 # Local Ollama benchmarking instructions
@@ -47,13 +49,14 @@ Everything runs locally on the learner's phone after a one-time model download�
 │   ├── compare_models.py                         # Multi-model comparison & Markdown report generator
 │   ├── run_all_candidates.ps1                    # Sequential pull + benchmark runner for all 5 candidates
 │   └── results/                                  # Per-model JSON benchmark reports
-├── mobile/                                       # Week 4 React Native (Expo + TypeScript + expo-sqlite) app
-│   ├── App.tsx                                   # Offline bottom-tab shell + background memory hook
-│   ├── src/db/                                   # SQLite DDL & repository (sessions, messages, mistakes, flashcards, reports)
-│   ├── src/screens/                              # Roleplays, Session Chat, Word List, Grammar, SM-2 Review
-│   ├── src/services/                             # Bundled content loader & Weeks 6–8 llama.rn adapter boundary
-│   ├── src/utils/                                # SM-2 scheduler & whitespace/punctuation correction guard
-│   └── tests/core.test.ts                        # Unit tests for SM-2, correction guard, DDL & bundled assets
+├── mobile/                                       # React Native (Expo SDK 52 + TypeScript + expo-sqlite + llama.rn)
+│   ├── App.tsx                                   # 5-tab offline shell + auto-restore + background RAM release
+│   ├── src/config/modelManifest.ts               # Verified Lite/Standard GGUF URLs, byte sizes & SHA-256 digests
+│   ├── src/db/                                   # SQLite v2 DDL, migrations & repository
+│   ├── src/screens/                              # Roleplays, Session Chat, Words, Grammar, Review, Models
+│   ├── src/services/                             # Context builder, RAM tier detector, Wi-Fi downloader, llama.rn engine
+│   ├── src/utils/                                # SM-2, correction guard, incremental SHA-256, AsyncMutex
+│   └── tests/                                    # 10 unit tests covering Weeks 4–8 core logic
 └── outreach/
     ├── waitlist_form.md                          # Google Form questions for pilot tester waitlist
     └── recruiting_post.md                        # Pilot tester recruiting post (English + Khmer note)
@@ -62,20 +65,20 @@ Everything runs locally on the learner's phone after a one-time model download�
 ## Quick Commands
 
 ```powershell
-# 1. Validate the 510-item evaluation dataset
+# 1. Validate the 510-item evaluation dataset & run dry-run benchmark
 python eval/validate_eval.py
-
-# 2. Run a benchmark (dry-run or live Ollama model) & generate comparison report
 python benchmark/run_benchmark.py --dry-run
-python benchmark/run_benchmark.py qwen3:1.7b --workers 2
-python benchmark/compare_models.py --write-report
 
-# 3. Verify & run the Week 4 React Native mobile app shell
+# 2. Verify & run the Mobile App (unit tests + strict TypeScript + Expo dev server)
 cd mobile
-npm install
-npm run typecheck
 npm test
-npm start
+npm run typecheck
+npx expo start
+
+# 3. Build native Android Dev Client with C++ llama.rn on-device inference
+cd mobile
+npm run download-llama-binaries
+npx expo run:android
 ```
 
 ## Data & Translation Policy
