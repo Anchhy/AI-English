@@ -36,4 +36,6 @@ mobile/dist/
 mobile/web-build/
 mobile/android/
 mobile/ios/
+*.apk
+*.aab
 

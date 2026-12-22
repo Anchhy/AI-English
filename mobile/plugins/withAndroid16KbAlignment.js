@@ -2,10 +2,10 @@ const { withAppBuildGradle, withGradleProperties } = require('expo/config-plugin
 
 /**
  * Week 24 Store Requirement Plugin (`withAndroid16KbAlignment`):
- * Configures Android Gradle packaging and NDK linker flags so native `.so` libraries
- * (`libllama.so`, `libwhisper.so`, `libsqlite3.so`) align ELF LOAD segments to 16 KB
- * (`16384` bytes) and ship uncompressed in APK/AAB as mandated by Google Play for
- * Android 15+ (API 35+) 16 KB page-size devices.
+ * Ensures uncompressed 16 KB page-aligned native `.so` packaging in APK/AAB
+ * (`useLegacyPackaging = false`) and `arm64-v8a` architecture targeting for
+ * Android 15+ (API 35+). (`llama.rn` and `whisper.rn` already pass
+ * `-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON` in their own CMake configs.)
  */
 function withAndroid16KbAlignment(config) {
   config = withGradleProperties(config, (mod) => {
@@ -29,24 +29,14 @@ function withAndroid16KbAlignment(config) {
       const block = `
 ${marker}
 android {
-    packaging {
+    packagingOptions {
         jniLibs {
             useLegacyPackaging = false
         }
     }
-    defaultConfig {
-        externalNativeBuild {
-            cmake {
-                arguments "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
-                cFlags "-Wl,-z,max-page-size=16384"
-                cppFlags "-Wl,-z,max-page-size=16384"
-            }
-        }
-    }
 }
 `;
-      contents = `${contents}\n${block}`;
-      mod.modResults.contents = contents;
+      mod.modResults.contents = `${contents}\n${block}`;
     }
     return mod;
   });
